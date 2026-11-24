@@ -60,7 +60,9 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 - [ ] Choose demo language (datasets are in English → English demo is simplest; French = translate part of the dataset)
 - [x] Shared GitHub repo created: https://github.com/ZinebMEFTAH/TokenWise (branch `main`)
 - [ ] Both members can push to it
-- [ ] Agree with Zineb on one Docker Hub namespace for the project (`ethica79` used for now, Zineb has `zineb36`)
+- [x] One Docker Hub namespace for the project: **`zineb36`** (Zineb owns the repo, so she sets the CI variable + secret; `ethica79/inference-service:1.0` was only the first manual push)
+- [ ] Zineb adds `DOCKERHUB_USERNAME` variable + `DOCKERHUB_TOKEN` secret in the repo settings
+- [ ] K8s manifests switched to `zineb36/...` images built by the CI
 - [x] Project layout in `Project/`: `inference-service/`, `k8s/`, `models/` (git-ignored), README, .gitignore
 - [ ] Rest of layout as services arrive: `gateway/`, `cache-service/`, `docker-compose.yml`, `.github/workflows/` (repo root)
 
@@ -147,3 +149,4 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 | 2026-11-24 | Image `ethica79/inference-service:1.0` pushed to Docker Hub (public). Roadmap moved into the repo (`Project/ROADMAP.md`) so both members can see and edit it; proposal PDF in `Project/docs/`. Next: 1e minikube. |
 | 2026-11-24 | Step 1e done: `k8s/` (namespace, llama-server, inference-service + README). Readiness kept inference pods out of traffic while llama.cpp started (no restarts). Found CPU throttling: llama.cpp started 20 threads under a 4-CPU limit → 10–12 s per answer; `-t 4` → 1.6–2 s. Self-healing and PVC reuse checked. **10/20 level reached.** Next: screenshots, then GitHub Actions (build + push images), then gateway + cache-service. |
 | 2026-11-24 | CI started (moved earlier than planned): 7 unit tests for inference-service (fake backend), workflow `.github/workflows/inference-service.yml` (tests on every push/PR, build + push to Docker Hub on main, tag = commit id). Not active yet: Docker Hub variable/secret must be added in the repo settings (only the owner, Zineb, can do it on a personal repo). |
+| 2026-11-24 | Decided: CI pushes to Zineb's Docker Hub (`zineb36`), she adds the token in the repo settings (option A, no credential sharing). CI commit held locally until the secret exists. |
