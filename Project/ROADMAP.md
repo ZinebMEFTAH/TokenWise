@@ -90,7 +90,10 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 - [ ] API keys per team + daily quota (request refused when over quota)
 - [ ] Usage log: team, cache hit/miss, tokens, latency
 - [ ] Answer validation: generated answers stored as "pending"; endpoint for an agent to approve/reject (or 👍 feedback); only approved answers are served from the cache
-- [ ] GitHub Actions: pytest → build → Trivy scan (fail on critical) → push to Docker Hub
+- [x] inference-service unit tests: 7 pytest tests with a fake backend (httpx.MockTransport)
+- [ ] CI `inference-service` workflow (pytest → build → push `sha-<commit>` + `latest`) green on GitHub: needs Docker Hub variable + secret set by the repo owner
+- [ ] Trivy scan in the CI (fail on critical)
+- [ ] Same CI for gateway and cache-service when they exist
 
 ## Weeks 7–8: Security + resilience (→ 18/20)
 
@@ -143,3 +146,4 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 | 2026-11-24 | Step 1d: Dockerfile + .dockerignore, image `ethica79/inference-service:1.0` built and tested (adapter + llama-server on Docker network `tokenwise`, called by name; /ready 503 with default localhost shows liveness vs readiness). Not committed, not pushed yet. Idea: move GitHub Actions (build + push to Docker Hub) right after step 1e so both members get images automatically. Next: user pushes image, then 1e minikube. |
 | 2026-11-24 | Image `ethica79/inference-service:1.0` pushed to Docker Hub (public). Roadmap moved into the repo (`Project/ROADMAP.md`) so both members can see and edit it; proposal PDF in `Project/docs/`. Next: 1e minikube. |
 | 2026-11-24 | Step 1e done: `k8s/` (namespace, llama-server, inference-service + README). Readiness kept inference pods out of traffic while llama.cpp started (no restarts). Found CPU throttling: llama.cpp started 20 threads under a 4-CPU limit → 10–12 s per answer; `-t 4` → 1.6–2 s. Self-healing and PVC reuse checked. **10/20 level reached.** Next: screenshots, then GitHub Actions (build + push images), then gateway + cache-service. |
+| 2026-11-24 | CI started (moved earlier than planned): 7 unit tests for inference-service (fake backend), workflow `.github/workflows/inference-service.yml` (tests on every push/PR, build + push to Docker Hub on main, tag = commit id). Not active yet: Docker Hub variable/secret must be added in the repo settings (only the owner, Zineb, can do it on a personal repo). |

@@ -34,6 +34,17 @@ curl -s localhost:8000/generate -H 'Content-Type: application/json' -d '{"questi
 
 API mode: `LLM_BASE_URL=https://api.openai.com/v1 LLM_MODEL=<model> LLM_API_KEY=<key>`.
 
+## Tests
+
+Unit tests with a fake model backend (`httpx.MockTransport`), no LLM needed:
+
+```bash
+.venv/bin/pip install -r requirements-dev.txt
+.venv/bin/pytest -v
+```
+
+CI (`.github/workflows/inference-service.yml`, repo root): on every push to `main` touching this folder, GitHub runs the tests, then builds the image and pushes it to Docker Hub as `<user>/inference-service:sha-<commit>` and `:latest`.
+
 ## Run with Docker
 
 Image: `ethica79/inference-service:1.0` (python:3.12-slim, non-root user, port 8080).
