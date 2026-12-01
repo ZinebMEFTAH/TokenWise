@@ -27,7 +27,7 @@ spec:
     spec:
       containers:
         - name: inference-service
-          image: ethica79/inference-service:1.0
+          image: zineb36/inference-service:1.0
           ports:
             - containerPort: 8080
           envFrom:
