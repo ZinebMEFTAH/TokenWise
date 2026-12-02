@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: cache-service
-          image: tokenwise-cache-service:1.3
+          image: tokenwise-cache-service:1.4
           imagePullPolicy: Never
           ports:
             - containerPort: 8001

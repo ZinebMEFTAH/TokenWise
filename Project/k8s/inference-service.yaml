@@ -27,7 +27,8 @@ spec:
     spec:
       containers:
         - name: inference-service
-          image: zineb36/inference-service:1.0
+          image: tokenwise-inference-service:1.1
+          imagePullPolicy: Never
           ports:
             - containerPort: 8080
           envFrom:

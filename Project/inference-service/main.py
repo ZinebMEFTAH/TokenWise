@@ -41,7 +41,7 @@ app = FastAPI(title="TokenWise inference-service", lifespan=lifespan)
 
 class GenerateRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
-    max_tokens: int = Field(default=256, ge=1, le=1024)
+    max_tokens: int = Field(default=512, ge=1, le=1024)
 
 
 class GenerateResponse(BaseModel):

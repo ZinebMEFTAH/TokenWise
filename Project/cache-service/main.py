@@ -1,7 +1,6 @@
 import os
 from contextlib import asynccontextmanager
 
-import httpx
 import psycopg
 
 from fastapi import FastAPI, HTTPException
@@ -17,11 +16,6 @@ EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 
 SIMILARITY_THRESHOLD = float(
     os.getenv("CACHE_SIMILARITY_THRESHOLD", "0.90")
-)
-
-INFERENCE_SERVICE_URL = os.getenv(
-    "INFERENCE_SERVICE_URL",
-    "http://inference-service/generate"
 )
 
 model = None
@@ -71,7 +65,6 @@ class CacheEntryRequest(BaseModel):
 # --------------------------------------------------
 
 def get_db_connection():
-
     return psycopg.connect(
         host=os.getenv("DB_HOST", "postgres"),
         port=os.getenv("DB_PORT", "5432"),
@@ -196,11 +189,10 @@ def db_health():
             "result": result[0]
         }
 
-    except Exception as e:
-
+    except Exception:
         raise HTTPException(
             status_code=500,
-            detail=str(e)
+            detail="Database connection failed"
         )
 
 
@@ -221,15 +213,62 @@ def embed(request: QuestionRequest):
 
 
 # --------------------------------------------------
-# Store cache entry endpoint
+# Cache lookup endpoint
+# --------------------------------------------------
+
+@app.post("/cache/lookup")
+def lookup_cache(request: QuestionRequest):
+
+    try:
+
+        # Generate an embedding for the incoming question
+        embedding = generate_embedding(request.question)
+
+        # Search for the closest cached question
+        cached_entry = search_cache(embedding)
+
+        # Return the cached answer if similarity is high enough
+        if (
+            cached_entry is not None
+            and cached_entry["similarity"] >= SIMILARITY_THRESHOLD
+        ):
+
+            return {
+                "cache_hit": True,
+                "answer": cached_entry["answer"],
+                "cache_entry_id": cached_entry["id"],
+                "similarity": cached_entry["similarity"]
+            }
+
+        # No sufficiently similar answer was found
+        return {
+            "cache_hit": False,
+            "answer": None,
+            "cache_entry_id": None,
+            "similarity": (
+                cached_entry["similarity"]
+                if cached_entry is not None
+                else None
+            )
+        }
+
+    except Exception:
+        raise HTTPException(
+            status_code=500,
+            detail="Cache lookup failed"
+        )
+
+
+# --------------------------------------------------
+# Store a generated answer in the cache
 # --------------------------------------------------
 
 @app.post("/cache")
 def store_cache(request: CacheEntryRequest):
 
-    embedding = generate_embedding(request.question)
-
     try:
+
+        embedding = generate_embedding(request.question)
 
         entry_id = save_cache_entry(
             request.question,
@@ -242,103 +281,8 @@ def store_cache(request: CacheEntryRequest):
             "id": entry_id
         }
 
-    except Exception as e:
-
+    except Exception:
         raise HTTPException(
             status_code=500,
-            detail=str(e)
-        )
-
-
-# --------------------------------------------------
-# Main semantic cache endpoint
-# --------------------------------------------------
-
-@app.post("/answer")
-def get_answer(request: QuestionRequest):
-
-    # 1. Generate the question embedding
-
-    embedding = generate_embedding(request.question)
-
-    try:
-
-        # 2. Search for a similar question in PostgreSQL
-
-        cached_entry = search_cache(embedding)
-
-        # 3. Return cached answer if similarity is high enough
-
-        if (
-            cached_entry is not None
-            and cached_entry["similarity"] >= SIMILARITY_THRESHOLD
-        ):
-
-            return {
-                "answer": cached_entry["answer"],
-                "cache_hit": True,
-                "similarity": cached_entry["similarity"],
-                "cache_entry_id": cached_entry["id"]
-            }
-
-        # 4. Cache miss: call inference-service
-
-        response = httpx.post(
-            INFERENCE_SERVICE_URL,
-            json={
-                "question": request.question
-            },
-            timeout=180.0
-        )
-
-        response.raise_for_status()
-
-        generated_data = response.json()
-
-        answer = generated_data.get("answer")
-
-        if not answer:
-            raise HTTPException(
-                status_code=502,
-                detail="Inference service did not return an answer"
-            )
-
-        # 5. Store the new question and answer in PostgreSQL
-
-        entry_id = save_cache_entry(
-            request.question,
-            answer,
-            embedding
-        )
-
-        # 6. Return the generated answer
-
-        return {
-            "answer": answer,
-            "cache_hit": False,
-            "similarity": (
-                cached_entry["similarity"]
-                if cached_entry is not None
-                else None
-            ),
-            "cache_entry_id": entry_id,
-            "inference": generated_data
-        }
-
-    except httpx.HTTPError as e:
-
-        raise HTTPException(
-            status_code=502,
-            detail=f"Inference service error: {str(e)}"
-        )
-
-    except HTTPException:
-
-        raise
-
-    except Exception as e:
-
-        raise HTTPException(
-            status_code=500,
-            detail=str(e)
+            detail="Failed to store cache entry"
         )

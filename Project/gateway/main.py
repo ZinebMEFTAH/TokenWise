@@ -1,0 +1,486 @@
+import os
+import time
+import hashlib
+import math
+
+import httpx
+import psycopg
+
+from fastapi import FastAPI, HTTPException, Header
+from pydantic import BaseModel, Field
+
+
+# --------------------------------------------------
+# Configuration
+# --------------------------------------------------
+
+CACHE_SERVICE_URL = os.getenv(
+    "CACHE_SERVICE_URL",
+    "http://cache-service"
+)
+
+INFERENCE_SERVICE_URL = os.getenv(
+    "INFERENCE_SERVICE_URL",
+    "http://inference-service"
+)
+
+MAX_COMPLETION_TOKENS = 512
+
+SYSTEM_PROMPT = os.getenv(
+    "SYSTEM_PROMPT",
+    "You are a customer support assistant. Answer briefly and politely."
+)
+
+
+app = FastAPI(
+    title="TokenWise Gateway",
+    description="API Gateway for TokenWise",
+    version="1.0.0"
+)
+
+
+# --------------------------------------------------
+# Request model
+# --------------------------------------------------
+
+class AnswerRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=2000)
+
+
+# --------------------------------------------------
+# PostgreSQL connection
+# --------------------------------------------------
+
+def get_db_connection():
+
+    return psycopg.connect(
+        host=os.getenv("DB_HOST"),
+        port=os.getenv("DB_PORT", "5432"),
+        dbname=os.getenv("DB_NAME"),
+        user=os.getenv("DB_USER"),
+        password=os.getenv("DB_PASSWORD"),
+        connect_timeout=5
+    )
+
+
+# --------------------------------------------------
+# Team authentication
+# --------------------------------------------------
+
+def authenticate_team(api_key: str):
+
+    api_key_hash = hashlib.sha256(
+        api_key.encode()
+    ).hexdigest()
+
+    with get_db_connection() as conn:
+
+        with conn.cursor() as cursor:
+
+            cursor.execute(
+                """
+                SELECT id, name, daily_token_quota
+                FROM teams
+                WHERE api_key_hash = %s
+                """,
+                (api_key_hash,)
+            )
+
+            team = cursor.fetchone()
+
+    if team is None:
+
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid API key"
+        )
+
+    return {
+        "id": team[0],
+        "name": team[1],
+        "daily_token_quota": team[2]
+    }
+
+
+# --------------------------------------------------
+# Estimate prompt tokens
+# --------------------------------------------------
+
+def estimate_prompt_tokens(question: str):
+
+    # Conservative estimate: approximately one token per character.
+    # Includes the system prompt sent to the inference service.
+    return len(SYSTEM_PROMPT) + len(question)
+
+
+# --------------------------------------------------
+# Check remaining credits and reserve tokens
+# --------------------------------------------------
+
+def reserve_credits(team_id: int, amount: int):
+
+    with get_db_connection() as conn:
+
+        with conn.cursor() as cursor:
+
+            cursor.execute(
+                """
+                UPDATE teams
+                SET reserved_tokens = reserved_tokens + %s
+                WHERE id = %s
+
+                AND daily_token_quota
+                    - reserved_tokens
+                    - (
+                        SELECT COALESCE(SUM(credits_charged), 0)
+                        FROM usage_logs
+                        WHERE team_id = teams.id
+                        AND created_at >= (
+                            date_trunc('day', NOW() AT TIME ZONE 'UTC')
+                            AT TIME ZONE 'UTC'
+                        )
+                        AND created_at < (
+                            (date_trunc('day', NOW() AT TIME ZONE 'UTC') + INTERVAL '1 day')
+                            AT TIME ZONE 'UTC'
+                        )
+                    ) >= %s
+
+                RETURNING reserved_tokens
+                """,
+                (amount, team_id, amount)
+            )
+
+            result = cursor.fetchone()
+
+    return result is not None
+
+
+# --------------------------------------------------
+# Release reserved credits
+# --------------------------------------------------
+
+def release_credits(team_id: int, amount: int):
+
+    with get_db_connection() as conn:
+
+        with conn.cursor() as cursor:
+
+            cursor.execute(
+                """
+                UPDATE teams
+                SET reserved_tokens = GREATEST(
+                    reserved_tokens - %s,
+                    0
+                )
+                WHERE id = %s
+                """,
+                (amount, team_id)
+            )
+
+
+# --------------------------------------------------
+# Record request usage and settle reservation
+# --------------------------------------------------
+
+def record_usage(
+    team_id: int,
+    cache_entry_id,
+    cache_hit: bool,
+    prompt_tokens: int,
+    completion_tokens: int,
+    latency_ms: int,
+    reserved_amount: int = 0
+):
+
+    credits_charged = (
+        prompt_tokens + completion_tokens
+        if not cache_hit
+        else 0
+    )
+
+    with get_db_connection() as conn:
+
+        with conn.cursor() as cursor:
+
+            if reserved_amount > 0:
+
+                cursor.execute(
+                    """
+                    UPDATE teams
+                    SET reserved_tokens = GREATEST(
+                        reserved_tokens - %s,
+                        0
+                    )
+                    WHERE id = %s
+                    """,
+                    (reserved_amount, team_id)
+                )
+
+            cursor.execute(
+                """
+                INSERT INTO usage_logs (
+                    team_id,
+                    cache_entry_id,
+                    cache_hit,
+                    prompt_tokens,
+                    completion_tokens,
+                    credits_charged,
+                    latency_ms
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    team_id,
+                    cache_entry_id,
+                    cache_hit,
+                    prompt_tokens,
+                    completion_tokens,
+                    credits_charged,
+                    latency_ms
+                )
+            )
+
+    return credits_charged
+
+
+# --------------------------------------------------
+# Health endpoints
+# --------------------------------------------------
+
+@app.get("/health")
+def health():
+
+    return {"status": "ok"}
+
+
+@app.get("/db-health")
+def db_health():
+
+    try:
+
+        with get_db_connection() as conn:
+
+            with conn.cursor() as cursor:
+
+                cursor.execute("SELECT 1")
+                cursor.fetchone()
+
+        return {"database": "connected"}
+
+    except Exception:
+
+        raise HTTPException(
+            status_code=503,
+            detail="Database connection failed"
+        )
+
+
+# --------------------------------------------------
+# Authentication test endpoint
+# --------------------------------------------------
+
+@app.get("/protected")
+def protected(x_api_key: str = Header(...)):
+
+    team = authenticate_team(x_api_key)
+
+    return {
+        "message": "Authentication successful",
+        "team": team
+    }
+
+
+# --------------------------------------------------
+# Main answer endpoint
+# --------------------------------------------------
+
+@app.post("/answer")
+def get_answer(
+    request: AnswerRequest,
+    x_api_key: str = Header(...)
+):
+
+    start_time = time.perf_counter()
+
+    # 1. Authenticate the team
+
+    team = authenticate_team(x_api_key)
+
+    team_id = team["id"]
+
+    # 2. Ask the cache service to look for an answer
+
+    try:
+
+        cache_response = httpx.post(
+            f"{CACHE_SERVICE_URL}/cache/lookup",
+            json={"question": request.question},
+            timeout=60.0
+        )
+
+        cache_response.raise_for_status()
+
+        cache_data = cache_response.json()
+
+    except httpx.HTTPError:
+
+        raise HTTPException(
+            status_code=502,
+            detail="Cache service is unavailable"
+        )
+
+    # 3. Cache hit: return answer without charging credits
+
+    if cache_data["cache_hit"]:
+
+        latency_ms = int(
+            (time.perf_counter() - start_time) * 1000
+        )
+
+        record_usage(
+            team_id=team_id,
+            cache_entry_id=cache_data["cache_entry_id"],
+            cache_hit=True,
+            prompt_tokens=0,
+            completion_tokens=0,
+            latency_ms=latency_ms
+        )
+
+        return {
+            "answer": cache_data["answer"],
+            "cache_hit": True,
+            "similarity": cache_data["similarity"],
+            "credits_charged": 0
+        }
+
+    # 4. Cache miss: estimate the maximum possible cost
+
+    estimated_prompt_tokens = estimate_prompt_tokens(
+        request.question
+    )
+
+    maximum_cost = (
+        estimated_prompt_tokens + MAX_COMPLETION_TOKENS
+    )
+
+    # 5. Reserve enough credits before calling the LLM
+
+    reserved = reserve_credits(
+        team_id,
+        maximum_cost
+    )
+
+    if not reserved:
+
+        raise HTTPException(
+            status_code=402,
+            detail={
+                "message": "Insufficient credits",
+                "estimated_prompt_tokens": estimated_prompt_tokens,
+                "maximum_completion_tokens": MAX_COMPLETION_TOKENS,
+                "required_credits": maximum_cost
+            }
+        )
+
+    try:
+
+        # 6. Call the inference service
+
+        inference_response = httpx.post(
+            f"{INFERENCE_SERVICE_URL}/generate",
+            json={
+                "question": request.question,
+                "max_tokens": MAX_COMPLETION_TOKENS
+            },
+            timeout=180.0
+        )
+
+        inference_response.raise_for_status()
+
+        generated_data = inference_response.json()
+
+        answer = generated_data["answer"]
+
+        prompt_tokens = generated_data["prompt_tokens"]
+        completion_tokens = generated_data["completion_tokens"]
+
+        # 7. Store the generated answer in the semantic cache
+
+        cache_entry_id = None
+
+        try:
+
+            store_response = httpx.post(
+                f"{CACHE_SERVICE_URL}/cache",
+                json={
+                    "question": request.question,
+                    "answer": answer
+                },
+                timeout=60.0
+            )
+
+            store_response.raise_for_status()
+
+            cache_entry_id = store_response.json()["id"]
+
+        except httpx.HTTPError:
+
+            # The answer can still be returned even if caching fails.
+            pass
+
+        # 8. Calculate actual credits and settle the reservation
+
+        latency_ms = int(
+            (time.perf_counter() - start_time) * 1000
+        )
+
+        credits_charged = record_usage(
+            team_id=team_id,
+            cache_entry_id=cache_entry_id,
+            cache_hit=False,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            latency_ms=latency_ms,
+            reserved_amount=maximum_cost
+        )
+
+        return {
+            "answer": answer,
+            "cache_hit": False,
+            "cache_entry_id": cache_entry_id,
+            "prompt_tokens": prompt_tokens,
+            "completion_tokens": completion_tokens,
+            "credits_charged": credits_charged,
+            "credits_reserved": maximum_cost,
+            "credits_released": maximum_cost - credits_charged,
+            "latency_ms": latency_ms
+        }
+
+    except httpx.HTTPError:
+
+        # If inference fails, release the reserved credits.
+
+        release_credits(
+            team_id,
+            maximum_cost
+        )
+
+        raise HTTPException(
+            status_code=502,
+            detail="Inference service failed"
+        )
+
+    except Exception:
+
+        # Release the reservation if another error occurs.
+        # Avoid releasing it twice if settlement already completed.
+
+        release_credits(
+            team_id,
+            maximum_cost
+        )
+
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to process the request"
+        )
