@@ -78,24 +78,32 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 
 ## Weeks 3–4: gateway + cache-service + database (→ 14/20, 16/20)
 
-- [ ] `gateway` (FastAPI): `POST /ask`, forwards to inference-service; Swagger on `/docs`
-- [ ] `cache-service` (FastAPI): embed question with fastembed, nearest-neighbour search, store new answers
-- [ ] PostgreSQL + pgvector: cache table (vector, answer, team, TTL, `validated` flag) + usage table
+- [x] `gateway` (FastAPI, Zineb 02/12): `POST /answer` with `X-API-Key`, cache lookup then inference, stores new answers in the cache; Swagger on `/docs`
+- [x] `cache-service` (FastAPI, Zineb 01/12): embeddings + pgvector cosine search (`/cache/lookup`), store answers (`/cache`). Uses sentence-transformers `all-MiniLM-L6-v2` (English-only, torch) instead of a multilingual fastembed model
+- [ ] cache-service: switch to a multilingual embedding model (questions in French) and lighter image (fastembed/ONNX)
+- [x] PostgreSQL + pgvector tables (Zineb): `teams` (hashed API key, daily quota, reserved tokens), `cache_entries` (question, answer, vector 384), `usage_logs`
+- [ ] `cache_entries`: add `validated` flag (+ team / TTL) for the answer-validation feature
 - [ ] Cache warm-up script: load the FAQ (question/answer pairs) into the cache
 - [ ] `docker-compose.yml` for local dev (all services + db)
-- [ ] K8s: Deployment + Service per service; PostgreSQL StatefulSet + PVC + ConfigMap + Secret
-- [ ] Gateway ↔ cache ↔ inference works end to end in minikube (**second service linked = 14/20**, **database = 16/20**)
+- [x] K8s: Deployment + Service for gateway and cache-service; PostgreSQL StatefulSet + volumeClaimTemplate + Secret + init-SQL ConfigMap (Zineb)
+- [ ] Make the deployment reproducible: `postgres-secret` and `postgres-init` ConfigMap are not in the repo / not documented; how to create a team + API key not documented
+- [ ] Images on Docker Hub instead of local-only `imagePullPolicy: Never` (gateway, cache-service, inference-service): done by the CI
+- [ ] Probes + resources on gateway, cache-service, postgres (prof's convention)
+- [x] Gateway ↔ cache ↔ inference works end to end in minikube (Zineb, 02/12: miss → generated + credits charged, same question → cache hit, 0 credits; usage rows checked) (**second service linked = 14/20**, **database = 16/20**)
+- [ ] Re-run the full stack on Therence's machine from the repo only (proves it is reproducible)
 
 ## Weeks 5–6: Istio, quotas, CI (→ 12/20 gateway requirement + extras)
 
 - [ ] Istio `Gateway` (`microservice-gateway`) + one `VirtualService` per service, with timeouts and retries
-- [ ] API keys per team + daily quota (request refused when over quota)
-- [ ] Usage log: team, cache hit/miss, tokens, latency
+- [x] API keys per team + daily token quota with reservation before generation and settlement on real tokens; 402 when credits are insufficient (Zineb)
+- [x] Usage log: team, cache hit/miss, tokens, credits, latency (Zineb)
 - [ ] Answer validation: generated answers stored as "pending"; endpoint for an agent to approve/reject (or 👍 feedback); only approved answers are served from the cache
 - [x] inference-service unit tests: 7 pytest tests with a fake backend (httpx.MockTransport)
 - [ ] CI `inference-service` workflow (pytest → build → push `sha-<commit>` + `latest`) green on GitHub: needs Docker Hub variable + secret set by the repo owner
 - [ ] Trivy scan in the CI (fail on critical)
-- [ ] Same CI for gateway and cache-service when they exist
+- [ ] Same CI for gateway and cache-service (they exist now)
+- [ ] Unit tests for gateway and cache-service
+- [ ] Pin versions in gateway/cache-service requirements.txt; cache-service image non-root; remove `.DS_Store` and the old proposal PDF duplicate
 
 ## Weeks 7–8: Security + resilience (→ 18/20)
 
@@ -150,3 +158,4 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 | 2026-11-24 | Step 1e done: `k8s/` (namespace, llama-server, inference-service + README). Readiness kept inference pods out of traffic while llama.cpp started (no restarts). Found CPU throttling: llama.cpp started 20 threads under a 4-CPU limit → 10–12 s per answer; `-t 4` → 1.6–2 s. Self-healing and PVC reuse checked. **10/20 level reached.** Next: screenshots, then GitHub Actions (build + push images), then gateway + cache-service. |
 | 2026-11-24 | CI started (moved earlier than planned): 7 unit tests for inference-service (fake backend), workflow `.github/workflows/inference-service.yml` (tests on every push/PR, build + push to Docker Hub on main, tag = commit id). Not active yet: Docker Hub variable/secret must be added in the repo settings (only the owner, Zineb, can do it on a personal repo). |
 | 2026-11-24 | Decided: CI pushes to Zineb's Docker Hub (`zineb36`), she adds the token in the repo settings (option A, no credential sharing). CI commit held locally until the secret exists. |
+| 2026-12-03 | Zineb pushed (01–02/12): cache-service, PostgreSQL + pgvector (3 tables), gateway with API keys, credits (reserve then settle) and usage logs, K8s manifests; end-to-end tested on her machine. Reviewed by Therence: flow and billing logic good; to fix: images local-only (`imagePullPolicy: Never`), Secret + init ConfigMap missing from repo, English-only embedding model, no answer validation, no probes/tests, unpinned deps. Therence's CI commits rebased on top (not pushed yet). Next: agree who does CI (both planned it), fix reproducibility, extend CI to 3 services. |
