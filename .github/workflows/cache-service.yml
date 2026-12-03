@@ -1,0 +1,23 @@
+# CI for Project/cache-service: the steps are in _service.yml (shared by all services).
+name: cache-service
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Project/cache-service/**"
+      - ".github/workflows/cache-service.yml"
+      - ".github/workflows/_service.yml"
+  pull_request:
+    paths:
+      - "Project/cache-service/**"
+      - ".github/workflows/cache-service.yml"
+      - ".github/workflows/_service.yml"
+  workflow_dispatch:
+
+jobs:
+  ci:
+    uses: ./.github/workflows/_service.yml
+    with:
+      service: cache-service
+    secrets: inherit

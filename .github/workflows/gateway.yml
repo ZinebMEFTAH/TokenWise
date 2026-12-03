@@ -1,0 +1,23 @@
+# CI for Project/gateway: the steps are in _service.yml (shared by all services).
+name: gateway
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Project/gateway/**"
+      - ".github/workflows/gateway.yml"
+      - ".github/workflows/_service.yml"
+  pull_request:
+    paths:
+      - "Project/gateway/**"
+      - ".github/workflows/gateway.yml"
+      - ".github/workflows/_service.yml"
+  workflow_dispatch:
+
+jobs:
+  ci:
+    uses: ./.github/workflows/_service.yml
+    with:
+      service: gateway
+    secrets: inherit

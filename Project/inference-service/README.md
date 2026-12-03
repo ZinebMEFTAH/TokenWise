@@ -43,7 +43,7 @@ Unit tests with a fake model backend (`httpx.MockTransport`), no LLM needed:
 .venv/bin/pytest -v
 ```
 
-CI (`.github/workflows/inference-service.yml`, repo root): on every push to `main` touching this folder, GitHub runs the tests, then builds the image and pushes it to Docker Hub as `<user>/inference-service:sha-<commit>` and `:latest`.
+CI (`.github/workflows/inference-service.yml` → shared steps in `_service.yml`, repo root): on every push to `main` touching this folder, GitHub runs the tests, then builds the image and pushes it to Docker Hub as `<user>/tokenwise-inference-service:sha-<commit>` and `:latest`. On a pull request it only builds (no push).
 
 ## Run with Docker
 

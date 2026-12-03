@@ -99,9 +99,9 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 - [x] Usage log: team, cache hit/miss, tokens, credits, latency (Zineb)
 - [ ] Answer validation: generated answers stored as "pending"; endpoint for an agent to approve/reject (or 👍 feedback); only approved answers are served from the cache
 - [x] inference-service unit tests: 7 pytest tests with a fake backend (httpx.MockTransport)
-- [ ] CI `inference-service` workflow (pytest → build → push `sha-<commit>` + `latest`) green on GitHub: needs Docker Hub variable + secret set by the repo owner
+- [ ] CI green on GitHub for the 3 services (images `zineb36/tokenwise-<service>:sha-<commit>` + `latest`): needs Docker Hub variable + secret set by the repo owner
 - [ ] Trivy scan in the CI (fail on critical)
-- [ ] Same CI for gateway and cache-service (they exist now)
+- [x] CI workflows for the 3 services: one reusable workflow `_service.yml` (tests if a `tests/` folder exists → build → push on main, build-only on pull requests) + `inference-service.yml`, `gateway.yml`, `cache-service.yml` triggered by changes in their folder
 - [ ] Unit tests for gateway and cache-service
 - [ ] Pin versions in gateway/cache-service requirements.txt; cache-service image non-root; remove `.DS_Store` and the old proposal PDF duplicate
 
@@ -160,3 +160,4 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 | 2026-11-24 | Decided: CI pushes to Zineb's Docker Hub (`zineb36`), she adds the token in the repo settings (option A, no credential sharing). CI commit held locally until the secret exists. |
 | 2026-12-03 | Zineb pushed (01–02/12): cache-service, PostgreSQL + pgvector (3 tables), gateway with API keys, credits (reserve then settle) and usage logs, K8s manifests; end-to-end tested on her machine. Reviewed by Therence: flow and billing logic good; to fix: images local-only (`imagePullPolicy: Never`), Secret + init ConfigMap missing from repo, English-only embedding model, no answer validation, no probes/tests, unpinned deps. Therence's CI commits rebased on top (not pushed yet). Next: agree who does CI (both planned it), fix reproducibility, extend CI to 3 services. |
 | 2026-12-03 | CI pushed (`afb07bf`). First GitHub Actions run: tests ✅ (7/7 on GitHub), build-and-push ❌ at `docker login` ("Username required") → Docker Hub variable + secret not set yet in the repo settings. Waiting for Zineb, then Re-run. |
+| 2026-12-03 | CI extended to gateway + cache-service: reusable `_service.yml` + one caller per service; image names `tokenwise-<service>` (matches Zineb's local tags). Gateway/cache have no tests yet (CI warns). Dockerfiles of gateway/cache not built locally (Docker Desktop was off) → first CI run will tell. |

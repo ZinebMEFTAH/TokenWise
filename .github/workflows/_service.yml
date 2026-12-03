@@ -1,0 +1,67 @@
+# Reusable CI for one service of Project/: run its tests, then build its Docker
+# image and push it to Docker Hub as <DOCKERHUB_USERNAME>/tokenwise-<service>.
+# Called by inference-service.yml, gateway.yml and cache-service.yml.
+#
+# Needs, in the GitHub repo settings (Settings > Secrets and variables > Actions):
+#   variable DOCKERHUB_USERNAME  Docker Hub account that owns the images
+#   secret   DOCKERHUB_TOKEN     Docker Hub access token (Read & Write) of that account
+name: service
+
+on:
+  workflow_call:
+    inputs:
+      service:
+        description: Folder name in Project/ (also the image name after "tokenwise-")
+        required: true
+        type: string
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Project/${{ inputs.service }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: Project/${{ inputs.service }}/requirements*.txt
+      - name: Run tests
+        run: |
+          if [ ! -d tests ]; then
+            echo "::warning::No tests yet for ${{ inputs.service }}"
+            exit 0
+          fi
+          pip install -r requirements.txt
+          if [ -f requirements-dev.txt ]; then pip install -r requirements-dev.txt; fi
+          pytest -v
+
+  # On a pull request: build only, to check the Dockerfile. On main: build and push.
+  build-and-push:
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: ${{ vars.DOCKERHUB_USERNAME || 'tokenwise' }}/tokenwise-${{ inputs.service }}
+      PUSH: ${{ github.event_name != 'pull_request' }}
+    steps:
+      - uses: actions/checkout@v7
+      # Tag = short commit id: every image points to the exact code it was built from,
+      # and a published tag is never overwritten
+      - run: echo "TAG=sha-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@v4
+      - if: env.PUSH == 'true'
+        uses: docker/login-action@v4
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: Project/${{ inputs.service }}
+          push: ${{ env.PUSH == 'true' }}
+          tags: |
+            ${{ env.IMAGE }}:${{ env.TAG }}
+            ${{ env.IMAGE }}:latest
+          cache-from: type=gha,scope=${{ inputs.service }}
+          cache-to: type=gha,mode=max,scope=${{ inputs.service }}
