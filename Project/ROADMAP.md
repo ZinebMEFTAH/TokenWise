@@ -103,6 +103,8 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 - [ ] Trivy scan in the CI (fail on critical)
 - [x] CI workflows for the 3 services: one reusable workflow `_service.yml` (tests if a `tests/` folder exists → build → push on main, build-only on pull requests) + `inference-service.yml`, `gateway.yml`, `cache-service.yml` triggered by changes in their folder
 - [ ] Unit tests for gateway and cache-service
+- [ ] gateway: return a clean 503 when PostgreSQL is down (today an unhandled exception → raw 500)
+- [ ] cache-service: bake the embedding model into the image (today downloaded from Hugging Face at every pod start)
 - [ ] Pin versions in gateway/cache-service requirements.txt; cache-service image non-root; remove `.DS_Store` and the old proposal PDF duplicate
 
 ## Weeks 7–8: Security + resilience (→ 18/20)
@@ -161,3 +163,4 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 | 2026-12-03 | Zineb pushed (01–02/12): cache-service, PostgreSQL + pgvector (3 tables), gateway with API keys, credits (reserve then settle) and usage logs, K8s manifests; end-to-end tested on her machine. Reviewed by Therence: flow and billing logic good; to fix: images local-only (`imagePullPolicy: Never`), Secret + init ConfigMap missing from repo, English-only embedding model, no answer validation, no probes/tests, unpinned deps. Therence's CI commits rebased on top (not pushed yet). Next: agree who does CI (both planned it), fix reproducibility, extend CI to 3 services. |
 | 2026-12-03 | CI pushed (`afb07bf`). First GitHub Actions run: tests ✅ (7/7 on GitHub), build-and-push ❌ at `docker login` ("Username required") → Docker Hub variable + secret not set yet in the repo settings. Waiting for Zineb, then Re-run. |
 | 2026-12-03 | CI extended to gateway + cache-service: reusable `_service.yml` + one caller per service; image names `tokenwise-<service>` (matches Zineb's local tags). Gateway/cache have no tests yet (CI warns). Dockerfiles of gateway/cache not built locally (Docker Desktop was off) → first CI run will tell. |
+| 2026-12-03 | Local check before pushing the CI: gateway image builds (12 s, 268 MB, non-root, /health OK); cache-service builds (99 s, **2.12 GB** because of PyTorch, runs as root, /health + /embed OK, downloads its model from HF at startup). Gateway without DB → raw 500. |
