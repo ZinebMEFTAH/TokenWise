@@ -87,7 +87,7 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 - [ ] `docker-compose.yml` for local dev (all services + db)
 - [x] K8s: Deployment + Service for gateway and cache-service; PostgreSQL StatefulSet + volumeClaimTemplate + Secret + init-SQL ConfigMap (Zineb)
 - [x] Reproducible database setup: `k8s/deploy.sh` creates `postgres-secret` (random password, never in Git) and the `postgres-init` ConfigMap from `database/*.sql`; `k8s/create-team.sh` creates a team + API key (hash only stored). Tested on Therence's minikube: 3 tables + pgvector created, key accepted by the gateway's hash, SQL-injection-safe
-- [ ] Images on Docker Hub instead of local-only `imagePullPolicy: Never`: manifests now point to `zineb36/tokenwise-<service>:latest`; waiting for the CI re-run to publish them
+- [x] Images on Docker Hub instead of local-only `imagePullPolicy: Never`: manifests point to `zineb36/tokenwise-<service>:latest`, published by the CI
 - [ ] Probes + resources on gateway, cache-service, postgres (prof's convention)
 - [x] Gateway ↔ cache ↔ inference works end to end in minikube (Zineb, 02/12: miss → generated + credits charged, same question → cache hit, 0 credits; usage rows checked) (**second service linked = 14/20**, **database = 16/20**)
 - [ ] Re-run the full stack on Therence's machine from the repo only (proves it is reproducible)
@@ -99,7 +99,7 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 - [x] Usage log: team, cache hit/miss, tokens, credits, latency (Zineb)
 - [ ] Answer validation: generated answers stored as "pending"; endpoint for an agent to approve/reject (or 👍 feedback); only approved answers are served from the cache
 - [x] inference-service unit tests: 7 pytest tests with a fake backend (httpx.MockTransport)
-- [ ] CI green on GitHub for the 3 services (images `zineb36/tokenwise-<service>:sha-<commit>` + `latest`): needs Docker Hub variable + secret set by the repo owner
+- [x] CI green on GitHub for the 3 services (04/12, commit `c785ac7`): images `zineb36/tokenwise-<service>:sha-<commit>` + `latest` on Docker Hub (compressed: inference 53 MB, gateway 64 MB, cache-service 460 MB)
 - [ ] Trivy scan in the CI (fail on critical)
 - [x] CI workflows for the 3 services: one reusable workflow `_service.yml` (tests if a `tests/` folder exists → build → push on main, build-only on pull requests) + `inference-service.yml`, `gateway.yml`, `cache-service.yml` triggered by changes in their folder
 - [ ] Unit tests for gateway and cache-service
@@ -166,3 +166,4 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 | 2026-12-03 | Local check before pushing the CI: gateway image builds (12 s, 268 MB, non-root, /health OK); cache-service builds (99 s, **2.12 GB** because of PyTorch, runs as root, /health + /embed OK, downloads its model from HF at startup). Gateway without DB → raw 500. |
 | 2026-12-03 | CI for the 3 services pushed (`bbc7e88`): 3 runs, tests ✅ everywhere, build-and-push ❌ at `docker login` as expected (Docker Hub token not set yet). Next: Zineb adds variable + secret, then Re-run; meanwhile make the deployment reproducible. |
 | 2026-12-04 | Reproducibility: `k8s/deploy.sh` (namespace, DB Secret, init ConfigMap from `database/`, all manifests in order) + `k8s/create-team.sh`; manifests switched to `zineb36/tokenwise-*:latest`; k8s README rewritten for the whole stack. DB part tested on minikube. Not pushed yet: images don't exist on Docker Hub until someone re-runs the CI. Next: re-run CI → full stack test from the repo. |
+| 2026-12-04 | CI fixed: `DOCKERHUB_USERNAME` was stored as a secret while the workflow read a variable ("Username required"); workflow now accepts both (`c785ac7`). **CI green for the 3 services**, images on Docker Hub. Next: push deploy.sh commit, full-stack test on minikube from the repo. |
