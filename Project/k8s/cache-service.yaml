@@ -15,8 +15,8 @@ spec:
     spec:
       containers:
         - name: cache-service
-          image: tokenwise-cache-service:1.4
-          imagePullPolicy: Never
+          # built and pushed by the CI (.github/workflows/cache-service.yml)
+          image: zineb36/tokenwise-cache-service:latest
           ports:
             - containerPort: 8001
           env:

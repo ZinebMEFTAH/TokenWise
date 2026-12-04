@@ -86,8 +86,8 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 - [ ] Cache warm-up script: load the FAQ (question/answer pairs) into the cache
 - [ ] `docker-compose.yml` for local dev (all services + db)
 - [x] K8s: Deployment + Service for gateway and cache-service; PostgreSQL StatefulSet + volumeClaimTemplate + Secret + init-SQL ConfigMap (Zineb)
-- [ ] Make the deployment reproducible: `postgres-secret` and `postgres-init` ConfigMap are not in the repo / not documented; how to create a team + API key not documented
-- [ ] Images on Docker Hub instead of local-only `imagePullPolicy: Never` (gateway, cache-service, inference-service): done by the CI
+- [x] Reproducible database setup: `k8s/deploy.sh` creates `postgres-secret` (random password, never in Git) and the `postgres-init` ConfigMap from `database/*.sql`; `k8s/create-team.sh` creates a team + API key (hash only stored). Tested on Therence's minikube: 3 tables + pgvector created, key accepted by the gateway's hash, SQL-injection-safe
+- [ ] Images on Docker Hub instead of local-only `imagePullPolicy: Never`: manifests now point to `zineb36/tokenwise-<service>:latest`; waiting for the CI re-run to publish them
 - [ ] Probes + resources on gateway, cache-service, postgres (prof's convention)
 - [x] Gateway ↔ cache ↔ inference works end to end in minikube (Zineb, 02/12: miss → generated + credits charged, same question → cache hit, 0 credits; usage rows checked) (**second service linked = 14/20**, **database = 16/20**)
 - [ ] Re-run the full stack on Therence's machine from the repo only (proves it is reproducible)
@@ -165,3 +165,4 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 | 2026-12-03 | CI extended to gateway + cache-service: reusable `_service.yml` + one caller per service; image names `tokenwise-<service>` (matches Zineb's local tags). Gateway/cache have no tests yet (CI warns). Dockerfiles of gateway/cache not built locally (Docker Desktop was off) → first CI run will tell. |
 | 2026-12-03 | Local check before pushing the CI: gateway image builds (12 s, 268 MB, non-root, /health OK); cache-service builds (99 s, **2.12 GB** because of PyTorch, runs as root, /health + /embed OK, downloads its model from HF at startup). Gateway without DB → raw 500. |
 | 2026-12-03 | CI for the 3 services pushed (`bbc7e88`): 3 runs, tests ✅ everywhere, build-and-push ❌ at `docker login` as expected (Docker Hub token not set yet). Next: Zineb adds variable + secret, then Re-run; meanwhile make the deployment reproducible. |
+| 2026-12-04 | Reproducibility: `k8s/deploy.sh` (namespace, DB Secret, init ConfigMap from `database/`, all manifests in order) + `k8s/create-team.sh`; manifests switched to `zineb36/tokenwise-*:latest`; k8s README rewritten for the whole stack. DB part tested on minikube. Not pushed yet: images don't exist on Docker Hub until someone re-runs the CI. Next: re-run CI → full stack test from the repo. |

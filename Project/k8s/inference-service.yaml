@@ -27,8 +27,8 @@ spec:
     spec:
       containers:
         - name: inference-service
-          image: tokenwise-inference-service:1.1
-          imagePullPolicy: Never
+          # built and pushed by the CI (.github/workflows/inference-service.yml)
+          image: zineb36/tokenwise-inference-service:latest
           ports:
             - containerPort: 8080
           envFrom:
