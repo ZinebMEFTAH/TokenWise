@@ -3,8 +3,8 @@
 # Called by inference-service.yml, gateway.yml and cache-service.yml.
 #
 # Needs, in the GitHub repo settings (Settings > Secrets and variables > Actions):
-#   variable DOCKERHUB_USERNAME  Docker Hub account that owns the images
-#   secret   DOCKERHUB_TOKEN     Docker Hub access token (Read & Write) of that account
+#   DOCKERHUB_USERNAME  Docker Hub account that owns the images (variable, or secret)
+#   DOCKERHUB_TOKEN     secret: Docker Hub access token (Read & Write) of that account
 name: service
 
 on:
@@ -43,7 +43,9 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     env:
-      IMAGE: ${{ vars.DOCKERHUB_USERNAME || 'tokenwise' }}/tokenwise-${{ inputs.service }}
+      # The username may be stored as a variable or as a secret (then GitHub shows it as *** in logs)
+      DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME || secrets.DOCKERHUB_USERNAME }}
+      IMAGE: ${{ vars.DOCKERHUB_USERNAME || secrets.DOCKERHUB_USERNAME || 'tokenwise' }}/tokenwise-${{ inputs.service }}
       PUSH: ${{ github.event_name != 'pull_request' }}
     steps:
       - uses: actions/checkout@v7
@@ -54,7 +56,7 @@ jobs:
       - if: env.PUSH == 'true'
         uses: docker/login-action@v4
         with:
-          username: ${{ vars.DOCKERHUB_USERNAME }}
+          username: ${{ env.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       - uses: docker/build-push-action@v7
         with:
