@@ -90,7 +90,7 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 - [x] Images on Docker Hub instead of local-only `imagePullPolicy: Never`: manifests point to `zineb36/tokenwise-<service>:latest`, published by the CI
 - [ ] Probes + resources on gateway, cache-service, postgres (prof's convention)
 - [x] Gateway ↔ cache ↔ inference works end to end in minikube (Zineb, 02/12: miss → generated + credits charged, same question → cache hit, 0 credits; usage rows checked) (**second service linked = 14/20**, **database = 16/20**)
-- [ ] Re-run the full stack on Therence's machine from the repo only (proves it is reproducible)
+- [x] Full stack re-run on Therence's minikube from the repo only (`deploy.sh`, images from Docker Hub, 04/12): new question MISS 4.0 s / 112 credits; same question HIT 0.13 s / 0 credits; English paraphrase HIT (similarity 0.83); same question in French MISS (English-only embeddings); wrong key 401; team with 100 credits 402; usage_logs match, no reservation left over
 
 ## Weeks 5–6: Istio, quotas, CI (→ 12/20 gateway requirement + extras)
 
@@ -105,6 +105,7 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 - [ ] Unit tests for gateway and cache-service
 - [ ] gateway: return a clean 503 when PostgreSQL is down (today an unhandled exception → raw 500)
 - [ ] cache-service: bake the embedding model into the image (today downloaded from Hugging Face at every pod start)
+- [ ] cache-service + gateway: `PYTHONUNBUFFERED=1` in the Dockerfiles (today `print()` messages never reach `kubectl logs`)
 - [ ] Pin versions in gateway/cache-service requirements.txt; cache-service image non-root; remove `.DS_Store` and the old proposal PDF duplicate
 
 ## Weeks 7–8: Security + resilience (→ 18/20)
@@ -167,3 +168,4 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 | 2026-12-03 | CI for the 3 services pushed (`bbc7e88`): 3 runs, tests ✅ everywhere, build-and-push ❌ at `docker login` as expected (Docker Hub token not set yet). Next: Zineb adds variable + secret, then Re-run; meanwhile make the deployment reproducible. |
 | 2026-12-04 | Reproducibility: `k8s/deploy.sh` (namespace, DB Secret, init ConfigMap from `database/`, all manifests in order) + `k8s/create-team.sh`; manifests switched to `zineb36/tokenwise-*:latest`; k8s README rewritten for the whole stack. DB part tested on minikube. Not pushed yet: images don't exist on Docker Hub until someone re-runs the CI. Next: re-run CI → full stack test from the repo. |
 | 2026-12-04 | CI fixed: `DOCKERHUB_USERNAME` was stored as a secret while the workflow read a variable ("Username required"); workflow now accepts both (`c785ac7`). **CI green for the 3 services**, images on Docker Hub. Next: push deploy.sh commit, full-stack test on minikube from the repo. |
+| 2026-12-04 | **Full end-to-end test from the repo** on Therence's minikube: 6 pods from Docker Hub images, cache hit ~30× faster than generation (0.1 s vs 2–5 s) and free; paraphrase in English hits at 0.83 (threshold 0.80, close!), French version of the same question misses → confirms the need for a multilingual embedding model. Next: multilingual embeddings + threshold eval, answer validation, probes, then Istio. |
