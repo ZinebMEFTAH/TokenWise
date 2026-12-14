@@ -8,7 +8,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY main.py .
 
-# Run as a normal user, not root
 RUN useradd --create-home appuser
 USER appuser
 

@@ -1,5 +1,3 @@
-# usage-service: consumes the usage events the gateway pushes onto the Redis list
-# (background thread) and serves per-team usage from its own table.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -21,7 +19,6 @@ spec:
       enableServiceLinks: false
       containers:
         - name: usage-service
-          # built and pushed by the CI (.github/workflows/usage-service.yml)
           image: zineb36/tokenwise-usage-service:latest
           ports:
             - containerPort: 8080

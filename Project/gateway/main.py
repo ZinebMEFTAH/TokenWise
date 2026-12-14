@@ -15,10 +15,6 @@ from fastapi import FastAPI, HTTPException, Header, Query
 from pydantic import BaseModel, Field
 
 
-# --------------------------------------------------
-# Configuration
-# --------------------------------------------------
-
 CACHE_SERVICE_URL = os.getenv(
     "CACHE_SERVICE_URL",
     "http://cache-service"
@@ -36,8 +32,7 @@ SYSTEM_PROMPT = os.getenv(
     "You are a customer support assistant. Answer briefly and politely."
 )
 
-# Usage events for the usage-service (event-driven part):
-# one event per answered question, pushed onto a Redis list
+# One event per answered question for the usage-service, pushed onto a Redis list
 REDIS_HOST = os.getenv("REDIS_HOST", "redis")
 
 REDIS_PORT = int(os.getenv("REDIS_PORT", "6379"))
@@ -53,14 +48,12 @@ events = redis.Redis(
 
 log = logging.getLogger("gateway")
 
-# Usage statistics, read from the usage-service (internal API)
 USAGE_SERVICE_URL = os.getenv(
     "USAGE_SERVICE_URL",
     "http://usage-service"
 )
 
-# Admin key, from the admin-secret Secret: gives a read-only view of every team.
-# Empty = no admin access at all.
+# From the admin-secret Secret. Empty disables admin access.
 ADMIN_API_KEY = os.getenv("ADMIN_API_KEY", "")
 
 
@@ -71,17 +64,9 @@ app = FastAPI(
 )
 
 
-# --------------------------------------------------
-# Request model
-# --------------------------------------------------
-
 class AnswerRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
 
-
-# --------------------------------------------------
-# PostgreSQL connection
-# --------------------------------------------------
 
 def get_db_connection():
 
@@ -94,10 +79,6 @@ def get_db_connection():
         connect_timeout=5
     )
 
-
-# --------------------------------------------------
-# Team authentication
-# --------------------------------------------------
 
 def authenticate_team(api_key: str):
 
@@ -134,20 +115,12 @@ def authenticate_team(api_key: str):
     }
 
 
-# --------------------------------------------------
-# Estimate prompt tokens
-# --------------------------------------------------
-
 def estimate_prompt_tokens(question: str):
 
     # Conservative estimate: approximately one token per character.
     # Includes the system prompt sent to the inference service.
     return len(SYSTEM_PROMPT) + len(question)
 
-
-# --------------------------------------------------
-# Check remaining credits and reserve tokens
-# --------------------------------------------------
 
 def reserve_credits(team_id: int, amount: int):
 
@@ -187,10 +160,6 @@ def reserve_credits(team_id: int, amount: int):
     return result is not None
 
 
-# --------------------------------------------------
-# Release reserved credits
-# --------------------------------------------------
-
 def release_credits(team_id: int, amount: int):
 
     with get_db_connection() as conn:
@@ -209,10 +178,6 @@ def release_credits(team_id: int, amount: int):
                 (amount, team_id)
             )
 
-
-# --------------------------------------------------
-# Record request usage and settle reservation
-# --------------------------------------------------
 
 def record_usage(
     team_id: int,
@@ -275,10 +240,6 @@ def record_usage(
     return credits_charged
 
 
-# --------------------------------------------------
-# Publish a usage event for the usage-service
-# --------------------------------------------------
-
 def publish_event(
     team_id: int,
     cache_hit: bool,
@@ -310,10 +271,6 @@ def publish_event(
         log.warning("Usage event not published: %s", error)
 
 
-# --------------------------------------------------
-# Health endpoints
-# --------------------------------------------------
-
 @app.get("/health")
 def health():
 
@@ -342,10 +299,6 @@ def db_health():
         )
 
 
-# --------------------------------------------------
-# Authentication test endpoint
-# --------------------------------------------------
-
 @app.get("/protected")
 def protected(x_api_key: str = Header(...)):
 
@@ -356,10 +309,6 @@ def protected(x_api_key: str = Header(...)):
         "team": team
     }
 
-
-# --------------------------------------------------
-# Admin key and usage statistics
-# --------------------------------------------------
 
 def is_admin(api_key: str):
 
@@ -500,10 +449,6 @@ def admin_usage(
     }
 
 
-# --------------------------------------------------
-# Main answer endpoint
-# --------------------------------------------------
-
 @app.post("/answer")
 def get_answer(
     request: AnswerRequest,
@@ -512,13 +457,9 @@ def get_answer(
 
     start_time = time.perf_counter()
 
-    # 1. Authenticate the team
-
     team = authenticate_team(x_api_key)
 
     team_id = team["id"]
-
-    # 2. Ask the cache service to look for an answer
 
     try:
 
@@ -538,8 +479,6 @@ def get_answer(
             status_code=502,
             detail="Cache service is unavailable"
         )
-
-    # 3. Cache hit: return answer without charging credits
 
     if cache_data["cache_hit"]:
 
@@ -565,7 +504,8 @@ def get_answer(
             "credits_charged": 0
         }
 
-    # 4. Cache miss: estimate the maximum possible cost
+    # Cache miss: reserve the worst-case cost before calling the model,
+    # then charge the real number of tokens once the answer is known
 
     estimated_prompt_tokens = estimate_prompt_tokens(
         request.question
@@ -574,8 +514,6 @@ def get_answer(
     maximum_cost = (
         estimated_prompt_tokens + MAX_COMPLETION_TOKENS
     )
-
-    # 5. Reserve enough credits before calling the LLM
 
     reserved = reserve_credits(
         team_id,
@@ -596,8 +534,6 @@ def get_answer(
 
     try:
 
-        # 6. Call the inference service
-
         inference_response = httpx.post(
             f"{INFERENCE_SERVICE_URL}/generate",
             json={
@@ -615,8 +551,6 @@ def get_answer(
 
         prompt_tokens = generated_data["prompt_tokens"]
         completion_tokens = generated_data["completion_tokens"]
-
-        # 7. Store the generated answer in the semantic cache
 
         cache_entry_id = None
 
@@ -639,8 +573,6 @@ def get_answer(
 
             # The answer can still be returned even if caching fails.
             pass
-
-        # 8. Calculate actual credits and settle the reservation
 
         latency_ms = int(
             (time.perf_counter() - start_time) * 1000
@@ -679,8 +611,6 @@ def get_answer(
 
     except httpx.HTTPError:
 
-        # If inference fails, release the reserved credits.
-
         release_credits(
             team_id,
             maximum_cost
@@ -692,9 +622,6 @@ def get_answer(
         )
 
     except Exception:
-
-        # Release the reservation if another error occurs.
-        # Avoid releasing it twice if settlement already completed.
 
         release_credits(
             team_id,

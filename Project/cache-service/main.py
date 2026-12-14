@@ -8,10 +8,6 @@ from pydantic import BaseModel
 from sentence_transformers import SentenceTransformer
 
 
-# --------------------------------------------------
-# Configuration
-# --------------------------------------------------
-
 EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 
 SIMILARITY_THRESHOLD = float(
@@ -20,10 +16,6 @@ SIMILARITY_THRESHOLD = float(
 
 model = None
 
-
-# --------------------------------------------------
-# Application startup
-# --------------------------------------------------
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -47,10 +39,6 @@ app = FastAPI(
 )
 
 
-# --------------------------------------------------
-# Request models
-# --------------------------------------------------
-
 class QuestionRequest(BaseModel):
     question: str
 
@@ -59,10 +47,6 @@ class CacheEntryRequest(BaseModel):
     question: str
     answer: str
 
-
-# --------------------------------------------------
-# PostgreSQL connection
-# --------------------------------------------------
 
 def get_db_connection():
     return psycopg.connect(
@@ -74,10 +58,6 @@ def get_db_connection():
     )
 
 
-# --------------------------------------------------
-# Embedding generation
-# --------------------------------------------------
-
 def generate_embedding(question: str):
 
     embedding = model.encode(
@@ -87,10 +67,6 @@ def generate_embedding(question: str):
 
     return embedding.tolist()
 
-
-# --------------------------------------------------
-# Store an entry in PostgreSQL
-# --------------------------------------------------
 
 def save_cache_entry(question: str, answer: str, embedding: list):
 
@@ -117,10 +93,6 @@ def save_cache_entry(question: str, answer: str, embedding: list):
 
     return entry_id
 
-
-# --------------------------------------------------
-# Search PostgreSQL for the closest question
-# --------------------------------------------------
 
 def search_cache(embedding: list):
 
@@ -159,10 +131,6 @@ def search_cache(embedding: list):
     }
 
 
-# --------------------------------------------------
-# Health endpoints
-# --------------------------------------------------
-
 @app.get("/health")
 def health():
 
@@ -196,10 +164,6 @@ def db_health():
         )
 
 
-# --------------------------------------------------
-# Generate embedding endpoint
-# --------------------------------------------------
-
 @app.post("/embed")
 def embed(request: QuestionRequest):
 
@@ -212,22 +176,15 @@ def embed(request: QuestionRequest):
     }
 
 
-# --------------------------------------------------
-# Cache lookup endpoint
-# --------------------------------------------------
-
 @app.post("/cache/lookup")
 def lookup_cache(request: QuestionRequest):
 
     try:
 
-        # Generate an embedding for the incoming question
         embedding = generate_embedding(request.question)
 
-        # Search for the closest cached question
         cached_entry = search_cache(embedding)
 
-        # Return the cached answer if similarity is high enough
         if (
             cached_entry is not None
             and cached_entry["similarity"] >= SIMILARITY_THRESHOLD
@@ -240,7 +197,6 @@ def lookup_cache(request: QuestionRequest):
                 "similarity": cached_entry["similarity"]
             }
 
-        # No sufficiently similar answer was found
         return {
             "cache_hit": False,
             "answer": None,
@@ -258,10 +214,6 @@ def lookup_cache(request: QuestionRequest):
             detail="Cache lookup failed"
         )
 
-
-# --------------------------------------------------
-# Store a generated answer in the cache
-# --------------------------------------------------
 
 @app.post("/cache")
 def store_cache(request: CacheEntryRequest):

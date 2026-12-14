@@ -4,11 +4,10 @@ WORKDIR /app
 
 COPY requirements.txt .
 
-# Install CPU-only PyTorch
+# CPU-only PyTorch: the default wheel also ships the CUDA libraries (several GB)
 RUN pip install --no-cache-dir torch \
     --index-url https://download.pytorch.org/whl/cpu
 
-# Install the remaining dependencies
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .

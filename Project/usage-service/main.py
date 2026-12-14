@@ -25,10 +25,6 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 log = logging.getLogger("usage-service")
 
 
-# --------------------------------------------------
-# Events
-# --------------------------------------------------
-
 EVENT_TYPE = "question.answered"
 NUMBER_FIELDS = ["team_id", "prompt_tokens", "completion_tokens", "credits", "latency_ms"]
 
@@ -68,10 +64,6 @@ def parse_event(raw) -> dict:
         "latency_ms": event["latency_ms"],
     }
 
-
-# --------------------------------------------------
-# This service's own table (the partial copy)
-# --------------------------------------------------
 
 CREATE_TABLE = """
 CREATE TABLE IF NOT EXISTS team_daily_usage (
@@ -117,10 +109,6 @@ def db_connect():
 def redis_client():
     return redis.Redis(host=REDIS_HOST, port=REDIS_PORT, decode_responses=True, socket_timeout=10)
 
-
-# --------------------------------------------------
-# Background task: consume the events
-# --------------------------------------------------
 
 def consume(stop: threading.Event):
     queue = redis_client()
@@ -184,10 +172,6 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="TokenWise usage-service", lifespan=lifespan)
 
-
-# --------------------------------------------------
-# API
-# --------------------------------------------------
 
 def summarize(team_id: int, rows: list) -> dict:
     """Builds the API answer from the team's rows (day, questions, cache_hits, ...)."""
@@ -254,7 +238,6 @@ def ready():
 
 @app.get("/queue")
 def queue_status():
-    # How many events wait to be counted (useful to watch the consumer catch up)
     try:
         queue = redis_client()
         return {"waiting": queue.llen(QUEUE), "invalid": queue.llen(INVALID_QUEUE)}
@@ -282,7 +265,7 @@ def team_usage(team_id: int, days: int = Query(default=7, ge=1, le=90)):
 
 @app.get("/usage")
 def all_teams_usage(days: int = Query(default=7, ge=1, le=90)):
-    # Totals for every team (read by the gateway's admin view)
+    # Read by the gateway's admin view
     try:
         with db_connect() as conn:
             rows = conn.execute(

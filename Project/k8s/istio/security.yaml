@@ -99,8 +99,7 @@ spec:
               - cluster.local/ns/tokenwise/sa/gateway
               - cluster.local/ns/tokenwise/sa/usage-service
 ---
-# usage-service API (per-team usage): internal only. Only the gateway may call it,
-# e.g. to offer a team its own usage later; the future admin page will be added here.
+# usage-service API: internal, read by the gateway for /usage and /admin/usage.
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
 metadata:

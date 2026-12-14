@@ -1,6 +1,6 @@
 # Reusable CI for one service of Project/: run its tests, then build its Docker
 # image and push it to Docker Hub as <DOCKERHUB_USERNAME>/tokenwise-<service>.
-# Called by inference-service.yml, gateway.yml and cache-service.yml.
+# Called by one small workflow per service.
 #
 # Needs, in the GitHub repo settings (Settings > Secrets and variables > Actions):
 #   DOCKERHUB_USERNAME  Docker Hub account that owns the images (variable, or secret)

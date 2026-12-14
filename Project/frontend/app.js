@@ -15,14 +15,10 @@ function saveKey(key) {
   try { sessionStorage.setItem(KEY_STORAGE, key); } catch { /* private mode: key lives in memory only */ }
 }
 function forgetKey() {
-  try { sessionStorage.removeItem(KEY_STORAGE); } catch { /* nothing to forget */ }
+  try { sessionStorage.removeItem(KEY_STORAGE); } catch { /* storage unavailable */ }
 }
 
 let apiKey = readKey();
-
-// --------------------------------------------------
-// Calls to the gateway
-// --------------------------------------------------
 
 class ApiError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -52,10 +48,6 @@ async function api(path, options = {}) {
   }
   return response.json();
 }
-
-// --------------------------------------------------
-// Views
-// --------------------------------------------------
 
 function show(view) {
   for (const id of ["login-view", "team-view", "admin-view"]) $(id).hidden = id !== view;
@@ -100,10 +92,6 @@ $("login-form").addEventListener("submit", (event) => {
 });
 
 $("logout").addEventListener("click", () => logout());
-
-// --------------------------------------------------
-// Team view: chat + own usage
-// --------------------------------------------------
 
 function addMessage(kind, text, meta) {
   $("messages-empty")?.remove();
@@ -168,10 +156,6 @@ async function loadUsage() {
     $("usage-note").textContent = `Statistiques indisponibles : ${error.message}`;
   }
 }
-
-// --------------------------------------------------
-// Admin view: every team
-// --------------------------------------------------
 
 function cell(text, className) {
   const td = document.createElement("td");

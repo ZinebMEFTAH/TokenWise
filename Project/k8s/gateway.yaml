@@ -19,19 +19,16 @@ spec:
       enableServiceLinks: false
       containers:
         - name: gateway
-          # built and pushed by the CI (.github/workflows/gateway.yml)
           image: zineb36/tokenwise-gateway:latest
           ports:
             - containerPort: 8000
           env:
-            # Redis list where the gateway publishes usage events for the usage-service
             - name: REDIS_HOST
               value: "redis"
             - name: REDIS_PORT
               value: "6379"
             - name: DB_HOST
               value: "postgres"
-            # Read-only view of every team (GET /admin/usage)
             - name: ADMIN_API_KEY
               valueFrom:
                 secretKeyRef:

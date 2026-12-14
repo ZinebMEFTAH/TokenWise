@@ -16,7 +16,6 @@ spec:
       serviceAccountName: cache-service
       containers:
         - name: cache-service
-          # built and pushed by the CI (.github/workflows/cache-service.yml)
           image: zineb36/tokenwise-cache-service:latest
           ports:
             - containerPort: 8001

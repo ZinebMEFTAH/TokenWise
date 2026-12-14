@@ -4,8 +4,6 @@
 #
 # appendonly: every write is also logged to disk on a persistent volume, so events that
 # are waiting in the list survive a restart of the Redis pod.
-# In the Istio mesh (mTLS); istio/security.yaml lets only the gateway and the
-# usage-service connect.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -75,7 +73,6 @@ spec:
   selector:
     app: redis
   ports:
-    # "tcp-" prefix: Redis speaks its own protocol, not HTTP
     - name: tcp-redis
       port: 6379
       targetPort: 6379
