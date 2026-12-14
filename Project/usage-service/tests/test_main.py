@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from main import InvalidEvent, parse_event, summarize
+from main import InvalidEvent, parse_event, summarize, summarize_teams
 
 
 def event(**changes):
@@ -78,3 +78,17 @@ def test_summarize_without_usage():
     result = summarize(7, [])
     assert result["days"] == []
     assert result["total"]["cache_hit_rate"] == 0.0
+
+
+def test_summarize_teams():
+    rows = [
+        # team_id, questions, cache_hits, tokens, credits, total_latency_ms
+        (3, 10, 6, 380, 380, 9200),
+        (5, 0, 0, 0, 0, 0),
+    ]
+    teams = summarize_teams(rows)
+    assert teams[0] == {
+        "team_id": 3, "questions": 10, "cache_hits": 6, "cache_hit_rate": 0.6,
+        "tokens": 380, "credits": 380, "avg_latency_ms": 920,
+    }
+    assert teams[1]["cache_hit_rate"] == 0.0

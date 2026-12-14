@@ -218,6 +218,22 @@ def summarize(team_id: int, rows: list) -> dict:
     }
 
 
+def summarize_teams(rows: list) -> list:
+    """One line per team (team_id, questions, cache_hits, tokens, credits, total_latency_ms)."""
+    return [
+        {
+            "team_id": team_id,
+            "questions": questions,
+            "cache_hits": cache_hits,
+            "cache_hit_rate": round(cache_hits / questions, 3) if questions else 0.0,
+            "tokens": tokens,
+            "credits": credits,
+            "avg_latency_ms": round(total_latency / questions) if questions else 0,
+        }
+        for team_id, questions, cache_hits, tokens, credits, total_latency in rows
+    ]
+
+
 @app.get("/health")
 def health():
     # Liveness: the process is up
@@ -262,3 +278,25 @@ def team_usage(team_id: int, days: int = Query(default=7, ge=1, le=90)):
     except psycopg.Error:
         raise HTTPException(status_code=503, detail="Database not reachable")
     return summarize(team_id, rows)
+
+
+@app.get("/usage")
+def all_teams_usage(days: int = Query(default=7, ge=1, le=90)):
+    # Totals for every team (read by the gateway's admin view)
+    try:
+        with db_connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT team_id, SUM(questions)::bigint, SUM(cache_hits)::bigint,
+                       SUM(prompt_tokens + completion_tokens)::bigint, SUM(credits)::bigint,
+                       SUM(total_latency_ms)::bigint
+                FROM team_daily_usage
+                WHERE day > CURRENT_DATE - %s::int
+                GROUP BY team_id
+                ORDER BY team_id
+                """,
+                (days,),
+            ).fetchall()
+    except psycopg.Error:
+        raise HTTPException(status_code=503, detail="Database not reachable")
+    return {"days": days, "teams": summarize_teams(rows)}

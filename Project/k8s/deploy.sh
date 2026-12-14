@@ -22,6 +22,14 @@ if ! kubectl -n "$NS" get secret postgres-secret >/dev/null 2>&1; then
   echo "  (random password, stored only in the cluster)"
 fi
 
+# Admin key (read-only view of every team): generated once, stored only in the cluster.
+# Print it with k8s/admin-key.sh
+if ! kubectl -n "$NS" get secret admin-secret >/dev/null 2>&1; then
+  kubectl -n "$NS" create secret generic admin-secret \
+    --from-literal=ADMIN_API_KEY="tw_admin_$(openssl rand -hex 24)"
+  echo "  (random admin key, stored only in the cluster)"
+fi
+
 # Table definitions: built from database/*.sql, so the SQL files stay the only source.
 # PostgreSQL runs them in alphabetical order on its first start (empty volume only).
 kubectl -n "$NS" create configmap postgres-init --from-file="$DB_DIR" \

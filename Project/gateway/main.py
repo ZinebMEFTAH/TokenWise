@@ -1,6 +1,7 @@
 import os
 import time
 import hashlib
+import hmac
 import json
 import logging
 import math
@@ -10,7 +11,7 @@ import httpx
 import psycopg
 import redis
 
-from fastapi import FastAPI, HTTPException, Header
+from fastapi import FastAPI, HTTPException, Header, Query
 from pydantic import BaseModel, Field
 
 
@@ -51,6 +52,16 @@ events = redis.Redis(
 )
 
 log = logging.getLogger("gateway")
+
+# Usage statistics, read from the usage-service (internal API)
+USAGE_SERVICE_URL = os.getenv(
+    "USAGE_SERVICE_URL",
+    "http://usage-service"
+)
+
+# Admin key, from the admin-secret Secret: gives a read-only view of every team.
+# Empty = no admin access at all.
+ADMIN_API_KEY = os.getenv("ADMIN_API_KEY", "")
 
 
 app = FastAPI(
@@ -343,6 +354,149 @@ def protected(x_api_key: str = Header(...)):
     return {
         "message": "Authentication successful",
         "team": team
+    }
+
+
+# --------------------------------------------------
+# Admin key and usage statistics
+# --------------------------------------------------
+
+def is_admin(api_key: str):
+
+    if not ADMIN_API_KEY:
+        return False
+
+    # Constant-time comparison: the response time does not reveal
+    # how many characters of a guessed key are right
+    return hmac.compare_digest(
+        api_key.encode(),
+        ADMIN_API_KEY.encode()
+    )
+
+
+def fetch_usage(path: str):
+
+    try:
+
+        response = httpx.get(
+            f"{USAGE_SERVICE_URL}{path}",
+            timeout=10.0
+        )
+
+        response.raise_for_status()
+
+        return response.json()
+
+    except httpx.HTTPError:
+
+        raise HTTPException(
+            status_code=502,
+            detail="Usage service is unavailable"
+        )
+
+
+@app.get("/me")
+def me(x_api_key: str = Header(...)):
+
+    # Tells the frontend which page to show after login
+
+    if is_admin(x_api_key):
+        return {"role": "admin"}
+
+    team = authenticate_team(x_api_key)
+
+    return {
+        "role": "team",
+        "team": {
+            "name": team["name"],
+            "daily_token_quota": team["daily_token_quota"]
+        }
+    }
+
+
+@app.get("/usage")
+def team_usage(
+    x_api_key: str = Header(...),
+    days: int = Query(default=7, ge=1, le=90)
+):
+
+    # A team only ever sees its own usage
+
+    team = authenticate_team(x_api_key)
+
+    usage = fetch_usage(f"/teams/{team['id']}/usage?days={days}")
+
+    usage["team_name"] = team["name"]
+
+    return usage
+
+
+@app.get("/admin/usage")
+def admin_usage(
+    x_api_key: str = Header(...),
+    days: int = Query(default=7, ge=1, le=90)
+):
+
+    if not is_admin(x_api_key):
+
+        raise HTTPException(
+            status_code=403,
+            detail="Admin key required"
+        )
+
+    # Team names and quotas come from this service's database,
+    # the counters from the usage-service (it only knows team ids)
+
+    with get_db_connection() as conn:
+
+        with conn.cursor() as cursor:
+
+            cursor.execute(
+                """
+                SELECT id, name, daily_token_quota
+                FROM teams
+                ORDER BY name
+                """
+            )
+
+            teams = cursor.fetchall()
+
+    usage = {
+        row["team_id"]: row
+        for row in fetch_usage(f"/usage?days={days}")["teams"]
+    }
+
+    rows = []
+
+    for team_id, name, quota in teams:
+
+        counters = usage.get(team_id, {})
+
+        rows.append({
+            "team_id": team_id,
+            "name": name,
+            "daily_token_quota": quota,
+            "questions": counters.get("questions", 0),
+            "cache_hits": counters.get("cache_hits", 0),
+            "cache_hit_rate": counters.get("cache_hit_rate", 0.0),
+            "tokens": counters.get("tokens", 0),
+            "credits": counters.get("credits", 0),
+            "avg_latency_ms": counters.get("avg_latency_ms", 0)
+        })
+
+    questions = sum(row["questions"] for row in rows)
+    cache_hits = sum(row["cache_hits"] for row in rows)
+
+    return {
+        "days": days,
+        "teams": rows,
+        "total": {
+            "questions": questions,
+            "cache_hits": cache_hits,
+            "cache_hit_rate": round(cache_hits / questions, 3) if questions else 0.0,
+            "tokens": sum(row["tokens"] for row in rows),
+            "credits": sum(row["credits"] for row in rows)
+        }
     }
 
 
