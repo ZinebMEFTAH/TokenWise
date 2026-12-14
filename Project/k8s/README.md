@@ -16,6 +16,7 @@ Everything runs in the `tokenwise` namespace. Images come from Docker Hub (`zine
 | `llama-server.yaml` | Local model backend: PVC `models` (2 Gi), init container that downloads the GGUF model once, llama.cpp with `-t 4` (= CPU limit), Service port 80 → 8080 |
 | `inference-service.yaml` | ConfigMap `inference-config` (backend URL + model), 2 replicas, liveness `/health`, readiness `/ready`, optional Secret `llm-api-key` |
 | `cache-service.yaml` | Embeddings + pgvector search, Service port 80 → 8001 |
+| `usage-service.yaml` | Event consumer (BRPOP on the Redis list) + per-team usage API; DB credentials from the Secret; internal only (AuthorizationPolicy: gateway) |
 | `gateway.yaml` | Our gateway service (`POST /answer` with `X-API-Key`), Service port 80 → 8000 |
 | `istio/security.yaml` | `PeerAuthentication` STRICT (mTLS only) + one `AuthorizationPolicy` per service: ingress → gateway → cache / inference → llama; anyone else gets 403 |
 | `istio/gateway.yaml` | Istio entry point: Gateway `microservice-gateway` (port 80) + VirtualService `/tokenwise/` → gateway, timeout 60 s, retries only on connection failures. Nothing else is exposed |

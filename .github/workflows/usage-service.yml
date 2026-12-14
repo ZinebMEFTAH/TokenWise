@@ -1,0 +1,23 @@
+# CI for Project/usage-service: the steps are in _service.yml (shared by all services).
+name: usage-service
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Project/usage-service/**"
+      - ".github/workflows/usage-service.yml"
+      - ".github/workflows/_service.yml"
+  pull_request:
+    paths:
+      - "Project/usage-service/**"
+      - ".github/workflows/usage-service.yml"
+      - ".github/workflows/_service.yml"
+  workflow_dispatch:
+
+jobs:
+  ci:
+    uses: ./.github/workflows/_service.yml
+    with:
+      service: usage-service
+    secrets: inherit

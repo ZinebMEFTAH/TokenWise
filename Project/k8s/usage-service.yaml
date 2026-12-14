@@ -1,0 +1,75 @@
+# usage-service: consumes the usage events the gateway pushes onto the Redis list
+# (background thread) and serves per-team usage from its own table.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: usage-service
+  namespace: tokenwise
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: usage-service
+  template:
+    metadata:
+      labels:
+        app: usage-service
+    spec:
+      serviceAccountName: usage-service
+      containers:
+        - name: usage-service
+          # built and pushed by the CI (.github/workflows/usage-service.yml)
+          image: zineb36/tokenwise-usage-service:latest
+          ports:
+            - containerPort: 8080
+          env:
+            - name: REDIS_HOST
+              value: "redis"
+            - name: DB_HOST
+              value: "postgres"
+            - name: DB_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_DB
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_PASSWORD
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8080
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: usage-service
+  namespace: tokenwise
+spec:
+  selector:
+    app: usage-service
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
