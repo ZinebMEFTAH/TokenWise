@@ -55,7 +55,7 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 
 - [x] Environment: Docker Desktop, minikube, kubectl, Istio 1.31.1 (demo profile), Docker Hub `ethica79`
 - [x] Subject chosen + proposal written (v3)
-- [ ] Proposal sent to / validated by the teacher
+- [x] Proposal validated by the teacher (Dec 2026); he asked for an extra **event-driven service** (his example: order service → Redis list → delivery service keeping a partial replica)
 - [ ] Choose support domain + dataset (Banking77 = banking, Bitext = e-commerce)
 - [ ] Choose demo language (datasets are in English → English demo is simplest; French = translate part of the dataset)
 - [x] Shared GitHub repo created: https://github.com/ZinebMEFTAH/TokenWise (branch `main`)
@@ -127,6 +127,15 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 - [ ] `DestinationRule` circuit breaker (outlierDetection) in front of inference-service
 - [ ] API mode: Istio outbound `REGISTRY_ONLY` + `ServiceEntry` for the API provider only
 
+## Event-driven service (asked by the teacher)
+
+- [ ] Choose the service with Zineb (proposal: `usage-service`, see log 2026-12-14)
+- [ ] Redis in K8s (Deployment + Service, in the mesh, AuthorizationPolicy: only producers/consumers)
+- [ ] Gateway publishes events (`question.answered`: team, cache hit/miss, tokens, credits, latency) instead of writing `usage_logs` itself
+- [ ] Consumer service: background task that pops events and keeps its own partial replica (per-team daily usage), exposes it over REST
+- [ ] Reliability: no event lost if the consumer crashes (Redis Streams consumer group + ack, or BLMOVE reliable queue); demo: stop the consumer, events wait in Redis, restart, nothing lost
+- [ ] CI + K8s manifests + screenshots for the new service
+
 ## End: bonuses (→ 20/20 and extra points)
 
 - [ ] **gRPC** gateway → cache-service, latency compared with REST
@@ -184,3 +193,4 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 | 2026-12-14 | Old Java project removed from the cluster (analyze clean). Prometheus + Kiali installed; 54 requests sent through the ingress. Kiali graph: every HTTP edge between meshed services is already **100 % mTLS** (Istio auto-mTLS, PERMISSIVE mode); gateway/cache → postgres is plain TCP (0 %, no sidecar on the DB). Next: screenshot, then PeerAuthentication STRICT + AuthorizationPolicy (18/20). |
 | 2026-12-14 | Security (Istio): one ServiceAccount per service (no API token mounted), PeerAuthentication STRICT, one AuthorizationPolicy per service. Before: every pod could call cache, inference, llama directly. After: outsider (no sidecar) → connection reset; intruder (mesh, no rights) → 403; gateway → llama (skipping a hop) → 403; legitimate path through the ingress still works (MISS then HIT). `k8s/security-check.sh` reproduces it (9/9 OK). Next: RBAC developer role, NetworkPolicy for postgres, screenshots. |
 | 2026-12-14 | RBAC developer role: ServiceAccount `developer` + Role `developer-readonly` (get/list/watch only, no Secrets, no exec) + RoleBinding, added to deploy.sh. `rbac-check.sh` 12/12 as expected; real `delete deployment` and `get secret` as developer → Forbidden. Check scripts now exit non-zero only on an unexpected result. **18/20 security requirements covered** (mTLS, AuthorizationPolicy, RBAC); still open: NetworkPolicy for postgres (Calico). |
+| 2026-12-14 | **Proposal validated by the teacher.** He asks for an extra event-driven service (board: order service pushes "order created / item added / address changed" events to a Redis list, delivery service pops them in a background task and keeps a partial replica: order number + address). Proposed mapping: gateway emits `question.answered` events → new `usage-service` keeps per-team usage. To decide with Zineb. |
