@@ -1,0 +1,52 @@
+# Entry point of the cluster (same pattern as the course's servicemesh example):
+# the Istio ingress gateway accepts HTTP on port 80, and the VirtualService sends
+# /tokenwise/... to our gateway service. Only the gateway is exposed: cache-service,
+# inference-service, llama-server and postgres stay reachable from inside the cluster only.
+#
+# Try it:  kubectl -n istio-system port-forward deployment/istio-ingressgateway 31380:8080
+#          curl localhost:31380/tokenwise/health
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: microservice-gateway
+  namespace: tokenwise
+spec:
+  selector:
+    istio: ingressgateway
+  servers:
+    - port:
+        number: 80
+        name: http
+        protocol: HTTP
+      hosts:
+        - "*"
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: gateway
+  namespace: tokenwise
+spec:
+  hosts:
+    - "*"
+  gateways:
+    - microservice-gateway
+  http:
+    - match:
+        - uri:
+            prefix: /tokenwise/
+      rewrite:
+        uri: /
+      route:
+        - destination:
+            host: gateway.tokenwise.svc.cluster.local
+            port:
+              number: 80
+      # A generated answer takes 2-5 s; past 60 s the client gets a clean 504
+      timeout: 60s
+      # Retry only when the request never reached the gateway. Retrying after a
+      # 5xx could run the model twice and charge the team twice.
+      retries:
+        attempts: 2
+        perTryTimeout: 60s
+        retryOn: connect-failure,refused-stream

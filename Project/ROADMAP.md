@@ -95,7 +95,9 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 ## Weeks 5–6: Istio, quotas, CI (→ 12/20 gateway requirement + extras)
 
 - [x] Istio sidecar injection in namespace `tokenwise` (label in `namespace.yaml`): every pod 2/2 with `istio-proxy`, postgres excluded; app still works through the mesh (14/12)
-- [ ] Istio `Gateway` (`microservice-gateway`) + `VirtualService` exposing only the gateway (`/tokenwise/`), with timeout; retries only when the request never reached the service (no double billing)
+- [x] Istio `Gateway` (`microservice-gateway`) + `VirtualService` exposing only the gateway (`/tokenwise/`), timeout 60 s, retries only on connection failures (no double billing) → **12/20**. Tested via `port-forward deployment/istio-ingressgateway 31380:8080`: answer MISS then HIT, 401 on bad key, internal services 404 from outside
+- [ ] Delete the old Java ticketing resources in `default` (event-service, `ticketing-gateway` conflicts with `microservice-gateway`: istioctl IST0145)
+- [ ] Swagger behind the prefix: `/tokenwise/docs` needs FastAPI `root_path` in the gateway
 - [ ] Kiali graph screenshot of the mesh
 - [x] API keys per team + daily token quota with reservation before generation and settlement on real tokens; 402 when credits are insufficient (Zineb)
 - [x] Usage log: team, cache hit/miss, tokens, credits, latency (Zineb)
@@ -173,3 +175,4 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 | 2026-12-04 | **Full end-to-end test from the repo** on Therence's minikube: 6 pods from Docker Hub images, cache hit ~30× faster than generation (0.1 s vs 2–5 s) and free; paraphrase in English hits at 0.83 (threshold 0.80, close!), French version of the same question misses → confirms the need for a multilingual embedding model. Next: multilingual embeddings + threshold eval, answer validation, probes, then Istio. |
 | 2026-12-14 | Status review: no commit since 04/12. Ticked 3 boxes already done (both push, Docker Hub secrets, manifests on Docker Hub images). 48 days left; must-have next: Istio (12/20 + 18/20), security, proposal to the teacher, screenshots/report. |
 | 2026-12-14 | Istio step A: sidecar injection enabled for `tokenwise` (declarative, in `namespace.yaml`), postgres excluded by annotation (course convention). Pods 2/2 (native sidecars), all proxies synced with istiod 1.31.1, end-to-end request OK (miss then hit); gateway's Envoy log shows its outbound calls to cache-service and inference-service. Next: step B, Istio Gateway + VirtualService. |
+| 2026-12-14 | Istio step B: `k8s/istio/gateway.yaml` (Gateway + VirtualService, only the gateway exposed under `/tokenwise/`), added to deploy.sh. Port names fixed (`http`, `tcp-postgres`) and postgres sidecar opt-out moved to a label after `istioctl analyze`. Request through the ingress: `server: istio-envoy`, MISS 1.1 s then HIT 43 ms; internal paths 404. **12/20 level reached.** Remaining analyzer error: conflict with the old `ticketing-gateway`. |

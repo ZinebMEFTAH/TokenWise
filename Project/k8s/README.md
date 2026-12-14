@@ -11,7 +11,8 @@ Everything runs in the `tokenwise` namespace. Images come from Docker Hub (`zine
 | `llama-server.yaml` | Local model backend: PVC `models` (2 Gi), init container that downloads the GGUF model once, llama.cpp with `-t 4` (= CPU limit), Service port 80 → 8080 |
 | `inference-service.yaml` | ConfigMap `inference-config` (backend URL + model), 2 replicas, liveness `/health`, readiness `/ready`, optional Secret `llm-api-key` |
 | `cache-service.yaml` | Embeddings + pgvector search, Service port 80 → 8001 |
-| `gateway.yaml` | Entry point (`POST /answer` with `X-API-Key`), Service port 80 → 8000 |
+| `gateway.yaml` | Our gateway service (`POST /answer` with `X-API-Key`), Service port 80 → 8000 |
+| `istio/gateway.yaml` | Istio entry point: Gateway `microservice-gateway` (port 80) + VirtualService `/tokenwise/` → gateway, timeout 60 s, retries only on connection failures. Nothing else is exposed |
 
 ## Deploy on minikube
 
@@ -21,8 +22,9 @@ kubectl -n tokenwise get pods -w          # first start: a few minutes (model do
 
 Project/k8s/create-team.sh support-team 50000   # prints the API key once
 
-kubectl -n tokenwise port-forward svc/gateway 8000:80
-curl -s localhost:8000/answer -H 'X-API-Key: <key>' -H 'Content-Type: application/json' \
+# through the Istio entry point, as in the course
+kubectl -n istio-system port-forward deployment/istio-ingressgateway 31380:8080
+curl -s localhost:31380/tokenwise/answer -H 'X-API-Key: <key>' -H 'Content-Type: application/json' \
   -d '{"question":"How do I reset my password?"}'
 ```
 

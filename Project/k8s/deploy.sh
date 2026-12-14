@@ -31,6 +31,11 @@ kubectl apply -f "$K8S_DIR/inference-service.yaml"
 kubectl apply -f "$K8S_DIR/cache-service.yaml"
 kubectl apply -f "$K8S_DIR/gateway.yaml"
 
+# Istio entry point: only the gateway is exposed, under /tokenwise/
+kubectl apply -f "$K8S_DIR/istio/gateway.yaml"
+
 echo
 echo "Deployed. Follow the start-up with:  kubectl -n $NS get pods -w"
+echo "Open the entry point:  kubectl -n istio-system port-forward deployment/istio-ingressgateway 31380:8080"
+echo "                      then call http://localhost:31380/tokenwise/answer"
 echo "First start takes a few minutes (model download, image pulls)."

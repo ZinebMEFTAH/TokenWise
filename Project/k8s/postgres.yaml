@@ -7,7 +7,9 @@ spec:
   selector:
     app: postgres
   ports:
-    - port: 5432
+    # "tcp-" prefix tells Istio this port is plain TCP, not HTTP
+    - name: tcp-postgres
+      port: 5432
       targetPort: 5432
   clusterIP: None
 ---
@@ -26,7 +28,6 @@ spec:
     metadata:
       labels:
         app: postgres
-      annotations:
         # No Istio proxy on the database (PostgreSQL speaks its own protocol, not HTTP),
         # as in the course's servicemesh example
         sidecar.istio.io/inject: "false"
