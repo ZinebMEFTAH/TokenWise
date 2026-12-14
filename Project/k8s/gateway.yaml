@@ -21,6 +21,9 @@ spec:
           ports:
             - containerPort: 8000
           env:
+            # Redis list where the gateway publishes usage events for the usage-service
+            - name: REDIS_HOST
+              value: "redis"
             - name: DB_HOST
               value: "postgres"
             - name: DB_PORT

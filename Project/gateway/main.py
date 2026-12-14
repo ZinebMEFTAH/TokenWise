@@ -1,10 +1,14 @@
 import os
 import time
 import hashlib
+import json
+import logging
 import math
+from datetime import datetime, timezone
 
 import httpx
 import psycopg
+import redis
 
 from fastapi import FastAPI, HTTPException, Header
 from pydantic import BaseModel, Field
@@ -30,6 +34,21 @@ SYSTEM_PROMPT = os.getenv(
     "SYSTEM_PROMPT",
     "You are a customer support assistant. Answer briefly and politely."
 )
+
+# Usage events for the usage-service (event-driven part):
+# one event per answered question, pushed onto a Redis list
+REDIS_HOST = os.getenv("REDIS_HOST", "redis")
+
+EVENT_QUEUE = os.getenv("EVENT_QUEUE", "tokenwise:events")
+
+events = redis.Redis(
+    host=REDIS_HOST,
+    port=6379,
+    socket_timeout=2,
+    socket_connect_timeout=2
+)
+
+log = logging.getLogger("gateway")
 
 
 app = FastAPI(
@@ -244,6 +263,41 @@ def record_usage(
 
 
 # --------------------------------------------------
+# Publish a usage event for the usage-service
+# --------------------------------------------------
+
+def publish_event(
+    team_id: int,
+    cache_hit: bool,
+    prompt_tokens: int,
+    completion_tokens: int,
+    credits: int,
+    latency_ms: int
+):
+
+    event = {
+        "type": "question.answered",
+        "team_id": team_id,
+        "cache_hit": cache_hit,
+        "prompt_tokens": prompt_tokens,
+        "completion_tokens": completion_tokens,
+        "credits": credits,
+        "latency_ms": latency_ms,
+        "at": datetime.now(timezone.utc).isoformat()
+    }
+
+    try:
+
+        events.lpush(EVENT_QUEUE, json.dumps(event))
+
+    except Exception as error:
+
+        # Statistics must never break an answer (nor trigger the
+        # credit release below): log the problem and go on.
+        log.warning("Usage event not published: %s", error)
+
+
+# --------------------------------------------------
 # Health endpoints
 # --------------------------------------------------
 
@@ -346,6 +400,8 @@ def get_answer(
             latency_ms=latency_ms
         )
 
+        publish_event(team_id, True, 0, 0, 0, latency_ms)
+
         return {
             "answer": cache_data["answer"],
             "cache_hit": True,
@@ -442,6 +498,15 @@ def get_answer(
             completion_tokens=completion_tokens,
             latency_ms=latency_ms,
             reserved_amount=maximum_cost
+        )
+
+        publish_event(
+            team_id,
+            False,
+            prompt_tokens,
+            completion_tokens,
+            credits_charged,
+            latency_ms
         )
 
         return {
