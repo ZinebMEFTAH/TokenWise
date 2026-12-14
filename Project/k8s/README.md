@@ -12,6 +12,7 @@ Everything runs in the `tokenwise` namespace. Images come from Docker Hub (`zine
 | `serviceaccounts.yaml` | One identity per service, no Kubernetes API token mounted (least privilege) |
 | `namespace.yaml` | Namespace `tokenwise`, label `istio-injection=enabled`: every pod gets an Istio proxy (Envoy sidecar) |
 | `postgres.yaml` | PostgreSQL 16 + pgvector: StatefulSet with its own volume, headless Service; tables created on first start from the `postgres-init` ConfigMap. No Istio sidecar (annotation `sidecar.istio.io/inject: "false"`) |
+| `redis.yaml` | Redis 7.4: the event list between the gateway (LPUSH) and the usage-service (BRPOP). `appendonly` on a 1 Gi volume, so waiting events survive a restart. Only the gateway and the usage-service may connect |
 | `llama-server.yaml` | Local model backend: PVC `models` (2 Gi), init container that downloads the GGUF model once, llama.cpp with `-t 4` (= CPU limit), Service port 80 → 8080 |
 | `inference-service.yaml` | ConfigMap `inference-config` (backend URL + model), 2 replicas, liveness `/health`, readiness `/ready`, optional Secret `llm-api-key` |
 | `cache-service.yaml` | Embeddings + pgvector search, Service port 80 → 8001 |

@@ -1,0 +1,81 @@
+# Redis: the "mailbox" between the gateway and the usage-service (event-driven part,
+# as in the course: the producer LPUSHes events onto a list, the consumer BRPOPs them
+# in a background task).
+#
+# appendonly: every write is also logged to disk on a persistent volume, so events that
+# are waiting in the list survive a restart of the Redis pod.
+# In the Istio mesh (mTLS); istio/security.yaml lets only the gateway and the
+# usage-service connect.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: redis-data
+  namespace: tokenwise
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: tokenwise
+spec:
+  replicas: 1
+  # one volume, one writer: stop the old pod before starting the new one
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      serviceAccountName: redis
+      containers:
+        - name: redis
+          image: redis:7.4-alpine
+          args: ["--appendonly", "yes", "--dir", "/data"]
+          ports:
+            - containerPort: 6379
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            periodSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: redis-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: tokenwise
+spec:
+  selector:
+    app: redis
+  ports:
+    # "tcp-" prefix: Redis speaks its own protocol, not HTTP
+    - name: tcp-redis
+      port: 6379
+      targetPort: 6379

@@ -129,11 +129,11 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 
 ## Event-driven service (asked by the teacher)
 
-- [ ] Choose the service with Zineb (proposal: `usage-service`, see log 2026-12-14)
-- [ ] Redis in K8s (Deployment + Service, in the mesh, AuthorizationPolicy: only producers/consumers)
+- [x] Service chosen: `usage-service` (per-team usage), with a Redis **list** as on the teacher's board (LPUSH / BRPOP; known limit: an event popped by a consumer that crashes mid-processing is lost; Redis Streams + ack would fix it, not done on purpose)
+- [x] Redis in K8s (`k8s/redis.yaml`): Deployment + PVC (appendonly) + Service `tcp-redis`, own ServiceAccount, in the mesh; AuthorizationPolicy: only `gateway` and `usage-service`. Tested: LPUSH/BRPOP order, 2 waiting events survive a pod restart, usage-service identity → PONG, others → connection closed
 - [ ] Gateway publishes events (`question.answered`: team, cache hit/miss, tokens, credits, latency) instead of writing `usage_logs` itself
 - [ ] Consumer service: background task that pops events and keeps its own partial replica (per-team daily usage), exposes it over REST
-- [ ] Reliability: no event lost if the consumer crashes (Redis Streams consumer group + ack, or BLMOVE reliable queue); demo: stop the consumer, events wait in Redis, restart, nothing lost
+- [ ] Demo: stop the consumer, events wait in the Redis list, restart it, it catches up
 - [ ] CI + K8s manifests + screenshots for the new service
 
 ## End: bonuses (→ 20/20 and extra points)
@@ -194,3 +194,4 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 | 2026-12-14 | Security (Istio): one ServiceAccount per service (no API token mounted), PeerAuthentication STRICT, one AuthorizationPolicy per service. Before: every pod could call cache, inference, llama directly. After: outsider (no sidecar) → connection reset; intruder (mesh, no rights) → 403; gateway → llama (skipping a hop) → 403; legitimate path through the ingress still works (MISS then HIT). `k8s/security-check.sh` reproduces it (9/9 OK). Next: RBAC developer role, NetworkPolicy for postgres, screenshots. |
 | 2026-12-14 | RBAC developer role: ServiceAccount `developer` + Role `developer-readonly` (get/list/watch only, no Secrets, no exec) + RoleBinding, added to deploy.sh. `rbac-check.sh` 12/12 as expected; real `delete deployment` and `get secret` as developer → Forbidden. Check scripts now exit non-zero only on an unexpected result. **18/20 security requirements covered** (mTLS, AuthorizationPolicy, RBAC); still open: NetworkPolicy for postgres (Calico). |
 | 2026-12-14 | **Proposal validated by the teacher.** He asks for an extra event-driven service (board: order service pushes "order created / item added / address changed" events to a Redis list, delivery service pops them in a background task and keeps a partial replica: order number + address). Proposed mapping: gateway emits `question.answered` events → new `usage-service` keeps per-team usage. To decide with Zineb. |
+| 2026-12-14 | Event service step 1: Redis deployed (list-based queue as on the board, appendonly + PVC, mesh + AuthorizationPolicy). Next step 2: `usage-service` (background BRPOP loop → per-team daily counters in its own table, `GET /teams/{id}/usage`). |

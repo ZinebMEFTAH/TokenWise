@@ -28,6 +28,7 @@ kubectl -n "$NS" create configmap postgres-init --from-file="$DB_DIR" \
   --dry-run=client -o yaml | kubectl apply -f -
 
 kubectl apply -f "$K8S_DIR/postgres.yaml"
+kubectl apply -f "$K8S_DIR/redis.yaml"
 kubectl apply -f "$K8S_DIR/llama-server.yaml"
 kubectl apply -f "$K8S_DIR/inference-service.yaml"
 kubectl apply -f "$K8S_DIR/cache-service.yaml"

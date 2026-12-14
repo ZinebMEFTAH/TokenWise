@@ -6,7 +6,8 @@
 #    by their ServiceAccount (carried in the mTLS certificate, so it cannot be faked):
 #
 #      istio-ingressgateway ──► gateway ──► cache-service
-#                                  └──────► inference-service ──► llama-server
+#                                  ├──────► inference-service ──► llama-server
+#                                  └──────► redis ◄── usage-service
 #
 #    Any other caller gets "403 RBAC: access denied".
 #
@@ -79,3 +80,21 @@ spec:
     - from:
         - source:
             principals: ["cluster.local/ns/tokenwise/sa/inference-service"]
+---
+# Redis (TCP): the gateway pushes events, the usage-service pops them. Nobody else.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: redis
+  namespace: tokenwise
+spec:
+  selector:
+    matchLabels:
+      app: redis
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/tokenwise/sa/gateway
+              - cluster.local/ns/tokenwise/sa/usage-service
