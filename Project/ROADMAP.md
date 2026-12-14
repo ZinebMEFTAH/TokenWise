@@ -59,10 +59,10 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 - [ ] Choose support domain + dataset (Banking77 = banking, Bitext = e-commerce)
 - [ ] Choose demo language (datasets are in English → English demo is simplest; French = translate part of the dataset)
 - [x] Shared GitHub repo created: https://github.com/ZinebMEFTAH/TokenWise (branch `main`)
-- [ ] Both members can push to it
+- [x] Both members can push to it (both pushed in Nov–Dec)
 - [x] One Docker Hub namespace for the project: **`zineb36`** (Zineb owns the repo, so she sets the CI variable + secret; `ethica79/inference-service:1.0` was only the first manual push)
-- [ ] Zineb adds `DOCKERHUB_USERNAME` variable + `DOCKERHUB_TOKEN` secret in the repo settings
-- [ ] K8s manifests switched to `zineb36/...` images built by the CI
+- [x] Zineb added `DOCKERHUB_USERNAME` + `DOCKERHUB_TOKEN` in the repo settings (both as secrets; the CI accepts it)
+- [x] K8s manifests switched to `zineb36/tokenwise-*` images built by the CI
 - [x] Project layout in `Project/`: `inference-service/`, `k8s/`, `models/` (git-ignored), README, .gitignore
 - [ ] Rest of layout as services arrive: `gateway/`, `cache-service/`, `docker-compose.yml`, `.github/workflows/` (repo root)
 
@@ -169,3 +169,4 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 | 2026-12-04 | Reproducibility: `k8s/deploy.sh` (namespace, DB Secret, init ConfigMap from `database/`, all manifests in order) + `k8s/create-team.sh`; manifests switched to `zineb36/tokenwise-*:latest`; k8s README rewritten for the whole stack. DB part tested on minikube. Not pushed yet: images don't exist on Docker Hub until someone re-runs the CI. Next: re-run CI → full stack test from the repo. |
 | 2026-12-04 | CI fixed: `DOCKERHUB_USERNAME` was stored as a secret while the workflow read a variable ("Username required"); workflow now accepts both (`c785ac7`). **CI green for the 3 services**, images on Docker Hub. Next: push deploy.sh commit, full-stack test on minikube from the repo. |
 | 2026-12-04 | **Full end-to-end test from the repo** on Therence's minikube: 6 pods from Docker Hub images, cache hit ~30× faster than generation (0.1 s vs 2–5 s) and free; paraphrase in English hits at 0.83 (threshold 0.80, close!), French version of the same question misses → confirms the need for a multilingual embedding model. Next: multilingual embeddings + threshold eval, answer validation, probes, then Istio. |
+| 2026-12-14 | Status review: no commit since 04/12. Ticked 3 boxes already done (both push, Docker Hub secrets, manifests on Docker Hub images). 48 days left; must-have next: Istio (12/20 + 18/20), security, proposal to the teacher, screenshots/report. |
