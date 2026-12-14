@@ -13,6 +13,7 @@ spec:
       labels:
         app: cache-service
     spec:
+      serviceAccountName: cache-service
       containers:
         - name: cache-service
           # built and pushed by the CI (.github/workflows/cache-service.yml)

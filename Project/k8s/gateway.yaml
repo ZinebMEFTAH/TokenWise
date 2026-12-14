@@ -13,6 +13,7 @@ spec:
       labels:
         app: gateway
     spec:
+      serviceAccountName: gateway
       containers:
         - name: gateway
           # built and pushed by the CI (.github/workflows/gateway.yml)

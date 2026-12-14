@@ -1,0 +1,81 @@
+# Zero trust inside the tokenwise namespace.
+#
+# 1. PeerAuthentication STRICT: every service only accepts mutual-TLS traffic from
+#    another Istio proxy. A pod outside the mesh (no sidecar) cannot talk to them.
+# 2. AuthorizationPolicies: each service only accepts the callers it needs, identified
+#    by their ServiceAccount (carried in the mTLS certificate, so it cannot be faked):
+#
+#      istio-ingressgateway ──► gateway ──► cache-service
+#                                  └──────► inference-service ──► llama-server
+#
+#    Any other caller gets "403 RBAC: access denied".
+#
+# PostgreSQL has no sidecar, so Istio cannot protect it: that is the NetworkPolicies' job.
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: default
+  namespace: tokenwise
+spec:
+  mtls:
+    mode: STRICT
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: gateway
+  namespace: tokenwise
+spec:
+  selector:
+    matchLabels:
+      app: gateway
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals: ["cluster.local/ns/istio-system/sa/istio-ingressgateway-service-account"]
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: cache-service
+  namespace: tokenwise
+spec:
+  selector:
+    matchLabels:
+      app: cache-service
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals: ["cluster.local/ns/tokenwise/sa/gateway"]
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: inference-service
+  namespace: tokenwise
+spec:
+  selector:
+    matchLabels:
+      app: inference-service
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals: ["cluster.local/ns/tokenwise/sa/gateway"]
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: llama-server
+  namespace: tokenwise
+spec:
+  selector:
+    matchLabels:
+      app: llama-server
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals: ["cluster.local/ns/tokenwise/sa/inference-service"]

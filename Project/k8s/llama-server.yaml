@@ -28,6 +28,7 @@ spec:
       labels:
         app: llama-server
     spec:
+      serviceAccountName: llama-server
       initContainers:
         - name: download-model
           image: curlimages/curl:8.11.1

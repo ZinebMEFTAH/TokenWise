@@ -25,6 +25,7 @@ spec:
       labels:
         app: inference-service
     spec:
+      serviceAccountName: inference-service
       containers:
         - name: inference-service
           # built and pushed by the CI (.github/workflows/inference-service.yml)

@@ -115,9 +115,12 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 
 ## Weeks 7–8: Security + resilience (→ 18/20)
 
-- [ ] `PeerAuthentication` mTLS STRICT (shown in Kiali)
-- [ ] `AuthorizationPolicy`: only the gateway may call cache and inference (403 screenshot)
-- [ ] RBAC: one ServiceAccount per service, minimal rights; read-only "developer" role shown with `kubectl auth can-i`
+- [x] `PeerAuthentication` mTLS STRICT: a pod outside the mesh can no longer reach any service (connection reset)
+- [ ] Kiali screenshot with the mTLS padlocks (Display → Security)
+- [x] `AuthorizationPolicy` per service, by ServiceAccount identity: ingress → gateway → cache / inference → llama only; everything else 403 (`k8s/security-check.sh`: 9/9 checks OK)
+- [ ] Screenshot of `security-check.sh` output for the report
+- [x] RBAC part 1: one ServiceAccount per service, `automountServiceAccountToken: false` (no Kubernetes API access from the pods)
+- [ ] RBAC part 2: read-only "developer" Role + RoleBinding, shown with `kubectl auth can-i`
 - [ ] NetworkPolicies: only gateway + cache reach the DB (minikube `--cni=calico`)
 - [ ] Secrets only in K8s Secrets; non-root slim images
 - [ ] `DestinationRule` circuit breaker (outlierDetection) in front of inference-service
@@ -178,3 +181,4 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 | 2026-12-14 | Istio step A: sidecar injection enabled for `tokenwise` (declarative, in `namespace.yaml`), postgres excluded by annotation (course convention). Pods 2/2 (native sidecars), all proxies synced with istiod 1.31.1, end-to-end request OK (miss then hit); gateway's Envoy log shows its outbound calls to cache-service and inference-service. Next: step B, Istio Gateway + VirtualService. |
 | 2026-12-14 | Istio step B: `k8s/istio/gateway.yaml` (Gateway + VirtualService, only the gateway exposed under `/tokenwise/`), added to deploy.sh. Port names fixed (`http`, `tcp-postgres`) and postgres sidecar opt-out moved to a label after `istioctl analyze`. Request through the ingress: `server: istio-envoy`, MISS 1.1 s then HIT 43 ms; internal paths 404. **12/20 level reached.** Remaining analyzer error: conflict with the old `ticketing-gateway`. |
 | 2026-12-14 | Old Java project removed from the cluster (analyze clean). Prometheus + Kiali installed; 54 requests sent through the ingress. Kiali graph: every HTTP edge between meshed services is already **100 % mTLS** (Istio auto-mTLS, PERMISSIVE mode); gateway/cache → postgres is plain TCP (0 %, no sidecar on the DB). Next: screenshot, then PeerAuthentication STRICT + AuthorizationPolicy (18/20). |
+| 2026-12-14 | Security (Istio): one ServiceAccount per service (no API token mounted), PeerAuthentication STRICT, one AuthorizationPolicy per service. Before: every pod could call cache, inference, llama directly. After: outsider (no sidecar) → connection reset; intruder (mesh, no rights) → 403; gateway → llama (skipping a hop) → 403; legitimate path through the ingress still works (MISS then HIT). `k8s/security-check.sh` reproduces it (9/9 OK). Next: RBAC developer role, NetworkPolicy for postgres, screenshots. |

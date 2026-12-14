@@ -10,6 +10,7 @@ DB_DIR="$K8S_DIR/../database"
 NS=tokenwise
 
 kubectl apply -f "$K8S_DIR/namespace.yaml"
+kubectl apply -f "$K8S_DIR/serviceaccounts.yaml"
 
 # Database password: generated once, stored only in the cluster (never in Git)
 if ! kubectl -n "$NS" get secret postgres-secret >/dev/null 2>&1; then
@@ -33,6 +34,9 @@ kubectl apply -f "$K8S_DIR/gateway.yaml"
 
 # Istio entry point: only the gateway is exposed, under /tokenwise/
 kubectl apply -f "$K8S_DIR/istio/gateway.yaml"
+
+# Zero trust inside the namespace: mTLS STRICT + who may call whom
+kubectl apply -f "$K8S_DIR/istio/security.yaml"
 
 echo
 echo "Deployed. Follow the start-up with:  kubectl -n $NS get pods -w"
