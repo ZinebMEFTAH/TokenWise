@@ -39,11 +39,13 @@ SYSTEM_PROMPT = os.getenv(
 # one event per answered question, pushed onto a Redis list
 REDIS_HOST = os.getenv("REDIS_HOST", "redis")
 
+REDIS_PORT = int(os.getenv("REDIS_PORT", "6379"))
+
 EVENT_QUEUE = os.getenv("EVENT_QUEUE", "tokenwise:events")
 
 events = redis.Redis(
     host=REDIS_HOST,
-    port=6379,
+    port=REDIS_PORT,
     socket_timeout=2,
     socket_connect_timeout=2
 )
