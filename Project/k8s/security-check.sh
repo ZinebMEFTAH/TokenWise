@@ -9,6 +9,7 @@
 # Usage:  Project/k8s/security-check.sh
 set -uo pipefail
 NS=tokenwise
+FAILED=0
 
 kubectl -n "$NS" apply -f - >/dev/null <<'EOF'
 apiVersion: v1
@@ -52,7 +53,7 @@ except Exception: print('000')" 2>/dev/null
 }
 
 check() {  # description, expected, got
-  local mark="OK"; [ "$2" = "$3" ] || mark="UNEXPECTED"
+  local mark="OK"; [ "$2" = "$3" ] || { mark="UNEXPECTED"; FAILED=$((FAILED+1)); }
   printf "%-50s expected %-4s got %-4s %s\n" "$1" "$2" "$3" "$mark"
 }
 
@@ -66,3 +67,5 @@ check "intruder (no rights) → llama-server"          403 "$(from_pod intruder 
 check "gateway → cache-service (allowed)"            200 "$(from_gateway http://cache-service/health)"
 check "gateway → inference-service (allowed)"        200 "$(from_gateway http://inference-service/health)"
 check "gateway → llama-server (skips a hop)"         403 "$(from_gateway http://llama-server/health)"
+
+exit $FAILED

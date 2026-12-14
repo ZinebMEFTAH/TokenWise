@@ -7,6 +7,8 @@ Everything runs in the `tokenwise` namespace. Images come from Docker Hub (`zine
 | `deploy.sh` | Deploys everything below, in order. Creates the database Secret (random password, once) and the `postgres-init` ConfigMap from `../database/*.sql` |
 | `create-team.sh` | Creates a team and prints its API key once (only the SHA-256 hash is stored) |
 | `security-check.sh` | Proves the Istio security rules work: two throw-away attacker pods try every call, prints expected vs got |
+| `rbac.yaml` | Kubernetes RBAC: read-only `developer` account (sees pods, logs, deployments, Istio config; cannot change anything, read Secrets or exec into pods) |
+| `rbac-check.sh` | Shows what the `developer` account may and may not do (`kubectl auth can-i` + real commands, by impersonation) |
 | `serviceaccounts.yaml` | One identity per service, no Kubernetes API token mounted (least privilege) |
 | `namespace.yaml` | Namespace `tokenwise`, label `istio-injection=enabled`: every pod gets an Istio proxy (Envoy sidecar) |
 | `postgres.yaml` | PostgreSQL 16 + pgvector: StatefulSet with its own volume, headless Service; tables created on first start from the `postgres-init` ConfigMap. No Istio sidecar (annotation `sidecar.istio.io/inject: "false"`) |

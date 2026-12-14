@@ -11,6 +11,7 @@ NS=tokenwise
 
 kubectl apply -f "$K8S_DIR/namespace.yaml"
 kubectl apply -f "$K8S_DIR/serviceaccounts.yaml"
+kubectl apply -f "$K8S_DIR/rbac.yaml"
 
 # Database password: generated once, stored only in the cluster (never in Git)
 if ! kubectl -n "$NS" get secret postgres-secret >/dev/null 2>&1; then
