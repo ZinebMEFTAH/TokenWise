@@ -16,6 +16,9 @@ spec:
         app: usage-service
     spec:
       serviceAccountName: usage-service
+      # Kubernetes would otherwise inject variables such as REDIS_PORT=tcp://<ip>:6379
+      # (one set per Service in the namespace), overriding our own REDIS_PORT
+      enableServiceLinks: false
       containers:
         - name: usage-service
           # built and pushed by the CI (.github/workflows/usage-service.yml)
@@ -25,6 +28,8 @@ spec:
           env:
             - name: REDIS_HOST
               value: "redis"
+            - name: REDIS_PORT
+              value: "6379"
             - name: DB_HOST
               value: "postgres"
             - name: DB_NAME

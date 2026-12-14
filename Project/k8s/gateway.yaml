@@ -14,6 +14,9 @@ spec:
         app: gateway
     spec:
       serviceAccountName: gateway
+      # Kubernetes would otherwise inject variables such as REDIS_PORT=tcp://<ip>:6379
+      # (one set per Service in the namespace), overriding our own REDIS_PORT
+      enableServiceLinks: false
       containers:
         - name: gateway
           # built and pushed by the CI (.github/workflows/gateway.yml)
@@ -24,6 +27,8 @@ spec:
             # Redis list where the gateway publishes usage events for the usage-service
             - name: REDIS_HOST
               value: "redis"
+            - name: REDIS_PORT
+              value: "6379"
             - name: DB_HOST
               value: "postgres"
             - name: DB_PORT
