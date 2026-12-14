@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TokenWise · Console support</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">TW</span>
+      <div>
+        <strong>TokenWise</strong>
+        <span class="subtitle">Console du support client</span>
+      </div>
+    </div>
+    <div class="session" id="session" hidden>
+      <span id="session-label"></span>
+      <button type="button" class="ghost" id="logout">Se déconnecter</button>
+    </div>
+  </header>
+
+  <!-- Login: the team's API key, or the admin key -->
+  <main id="login-view" class="login">
+    <form id="login-form" class="card login-card">
+      <h1>Connexion</h1>
+      <p class="muted">Collez la clé d'API de votre équipe, ou la clé administrateur.</p>
+      <label for="api-key">Clé d'API</label>
+      <input id="api-key" type="password" autocomplete="off" placeholder="tw_…" required>
+      <p class="error" id="login-error" role="alert" hidden></p>
+      <button type="submit" id="login-button">Se connecter</button>
+      <p class="hint">La clé reste dans cet onglet uniquement et est oubliée à sa fermeture.</p>
+    </form>
+  </main>
+
+  <!-- Team view: support chat + own usage -->
+  <main id="team-view" class="team" hidden>
+    <section class="card chat">
+      <h2>Poser une question</h2>
+      <ol class="messages" id="messages" aria-live="polite">
+        <li class="empty" id="messages-empty">Les réponses déjà connues arrivent depuis le cache, sans appeler le modèle.</li>
+      </ol>
+      <form id="ask-form" class="ask">
+        <label for="question" class="visually-hidden">Votre question</label>
+        <input id="question" type="text" maxlength="2000" placeholder="Ex. : How do I reset my password?" autocomplete="off" required>
+        <button type="submit" id="ask-button">Envoyer</button>
+      </form>
+    </section>
+
+    <aside class="card usage">
+      <div class="usage-head">
+        <h2>Ma consommation</h2>
+        <span class="muted small">7 derniers jours</span>
+      </div>
+      <div class="tiles">
+        <div class="tile"><span class="tile-value" id="u-questions">–</span><span class="tile-label">questions</span></div>
+        <div class="tile"><span class="tile-value" id="u-hitrate">–</span><span class="tile-label">servies par le cache</span></div>
+        <div class="tile"><span class="tile-value" id="u-credits">–</span><span class="tile-label">crédits utilisés</span></div>
+        <div class="tile"><span class="tile-value" id="u-quota">–</span><span class="tile-label">quota par jour</span></div>
+      </div>
+      <p class="muted small" id="usage-note">Les statistiques sont mises à jour en arrière-plan par l'usage-service.</p>
+    </aside>
+  </main>
+
+  <!-- Admin view: every team, read-only -->
+  <main id="admin-view" class="admin" hidden>
+    <section class="card">
+      <div class="admin-head">
+        <h2>Toutes les équipes</h2>
+        <div class="admin-controls">
+          <label for="days" class="small muted">Période</label>
+          <select id="days">
+            <option value="1">Aujourd'hui</option>
+            <option value="7" selected>7 jours</option>
+            <option value="30">30 jours</option>
+          </select>
+          <button type="button" class="ghost" id="refresh">Actualiser</button>
+        </div>
+      </div>
+      <div class="tiles" id="admin-totals">
+        <div class="tile"><span class="tile-value" id="t-questions">–</span><span class="tile-label">questions</span></div>
+        <div class="tile"><span class="tile-value" id="t-hitrate">–</span><span class="tile-label">servies par le cache</span></div>
+        <div class="tile"><span class="tile-value" id="t-credits">–</span><span class="tile-label">crédits consommés</span></div>
+        <div class="tile"><span class="tile-value" id="t-teams">–</span><span class="tile-label">équipes</span></div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Équipe</th>
+              <th scope="col" class="num">Quota / jour</th>
+              <th scope="col" class="num">Questions</th>
+              <th scope="col">Part servie par le cache</th>
+              <th scope="col" class="num">Crédits</th>
+              <th scope="col" class="num">Temps moyen</th>
+            </tr>
+          </thead>
+          <tbody id="teams-body"></tbody>
+        </table>
+      </div>
+      <p class="error" id="admin-error" role="alert" hidden></p>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
