@@ -31,6 +31,19 @@ curl -s localhost:31380/tokenwise/answer -H 'X-API-Key: <key>' -H 'Content-Type:
 The SQL files in `../database/` only run on the **first** start of PostgreSQL (empty volume). After changing them, reset the database:
 `kubectl -n tokenwise delete statefulset postgres && kubectl -n tokenwise delete pvc postgres-storage-postgres-0`, then run `deploy.sh` again.
 
+## Observe the mesh (Kiali)
+
+Istio's addons, installed once per cluster (official manifests shipped with Istio):
+
+```bash
+kubectl apply -f ~/istio-1.31.1/samples/addons/prometheus.yaml -f ~/istio-1.31.1/samples/addons/kiali.yaml
+kubectl -n istio-system port-forward svc/kiali 20001:20001
+# open http://localhost:20001/kiali → Traffic Graph → namespace tokenwise
+# Display: tick "Security" to see the mTLS padlocks, "Response time" for latencies
+```
+
+Send some traffic first (a few `/tokenwise/answer` calls), the graph only shows recent requests.
+
 ## Switch to API mode
 
 ```bash

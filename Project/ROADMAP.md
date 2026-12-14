@@ -96,9 +96,10 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 
 - [x] Istio sidecar injection in namespace `tokenwise` (label in `namespace.yaml`): every pod 2/2 with `istio-proxy`, postgres excluded; app still works through the mesh (14/12)
 - [x] Istio `Gateway` (`microservice-gateway`) + `VirtualService` exposing only the gateway (`/tokenwise/`), timeout 60 s, retries only on connection failures (no double billing) → **12/20**. Tested via `port-forward deployment/istio-ingressgateway 31380:8080`: answer MISS then HIT, 401 on bad key, internal services 404 from outside
-- [ ] Delete the old Java ticketing resources in `default` (event-service, `ticketing-gateway` conflicts with `microservice-gateway`: istioctl IST0145)
+- [x] Deleted the old Java ticketing resources in `default` (event-service, `ticketing-gateway`): `istioctl analyze` → no issues
+- [x] Prometheus + Kiali installed (Istio addons), graph of `tokenwise` shows ingress → gateway → cache / inference → llama, and postgres over TCP
 - [ ] Swagger behind the prefix: `/tokenwise/docs` needs FastAPI `root_path` in the gateway
-- [ ] Kiali graph screenshot of the mesh
+- [ ] Kiali graph screenshot of the mesh (Therence: port-forward svc/kiali 20001, namespace tokenwise, Display → Security)
 - [x] API keys per team + daily token quota with reservation before generation and settlement on real tokens; 402 when credits are insufficient (Zineb)
 - [x] Usage log: team, cache hit/miss, tokens, credits, latency (Zineb)
 - [ ] Answer validation: generated answers stored as "pending"; endpoint for an agent to approve/reject (or 👍 feedback); only approved answers are served from the cache
@@ -176,3 +177,4 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 | 2026-12-14 | Status review: no commit since 04/12. Ticked 3 boxes already done (both push, Docker Hub secrets, manifests on Docker Hub images). 48 days left; must-have next: Istio (12/20 + 18/20), security, proposal to the teacher, screenshots/report. |
 | 2026-12-14 | Istio step A: sidecar injection enabled for `tokenwise` (declarative, in `namespace.yaml`), postgres excluded by annotation (course convention). Pods 2/2 (native sidecars), all proxies synced with istiod 1.31.1, end-to-end request OK (miss then hit); gateway's Envoy log shows its outbound calls to cache-service and inference-service. Next: step B, Istio Gateway + VirtualService. |
 | 2026-12-14 | Istio step B: `k8s/istio/gateway.yaml` (Gateway + VirtualService, only the gateway exposed under `/tokenwise/`), added to deploy.sh. Port names fixed (`http`, `tcp-postgres`) and postgres sidecar opt-out moved to a label after `istioctl analyze`. Request through the ingress: `server: istio-envoy`, MISS 1.1 s then HIT 43 ms; internal paths 404. **12/20 level reached.** Remaining analyzer error: conflict with the old `ticketing-gateway`. |
+| 2026-12-14 | Old Java project removed from the cluster (analyze clean). Prometheus + Kiali installed; 54 requests sent through the ingress. Kiali graph: every HTTP edge between meshed services is already **100 % mTLS** (Istio auto-mTLS, PERMISSIVE mode); gateway/cache → postgres is plain TCP (0 %, no sidecar on the DB). Next: screenshot, then PeerAuthentication STRICT + AuthorizationPolicy (18/20). |
