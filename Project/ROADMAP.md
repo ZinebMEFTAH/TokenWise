@@ -94,7 +94,9 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 
 ## Weeks 5–6: Istio, quotas, CI (→ 12/20 gateway requirement + extras)
 
-- [ ] Istio `Gateway` (`microservice-gateway`) + one `VirtualService` per service, with timeouts and retries
+- [x] Istio sidecar injection in namespace `tokenwise` (label in `namespace.yaml`): every pod 2/2 with `istio-proxy`, postgres excluded; app still works through the mesh (14/12)
+- [ ] Istio `Gateway` (`microservice-gateway`) + `VirtualService` exposing only the gateway (`/tokenwise/`), with timeout; retries only when the request never reached the service (no double billing)
+- [ ] Kiali graph screenshot of the mesh
 - [x] API keys per team + daily token quota with reservation before generation and settlement on real tokens; 402 when credits are insufficient (Zineb)
 - [x] Usage log: team, cache hit/miss, tokens, credits, latency (Zineb)
 - [ ] Answer validation: generated answers stored as "pending"; endpoint for an agent to approve/reject (or 👍 feedback); only approved answers are served from the cache
@@ -170,3 +172,4 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 | 2026-12-04 | CI fixed: `DOCKERHUB_USERNAME` was stored as a secret while the workflow read a variable ("Username required"); workflow now accepts both (`c785ac7`). **CI green for the 3 services**, images on Docker Hub. Next: push deploy.sh commit, full-stack test on minikube from the repo. |
 | 2026-12-04 | **Full end-to-end test from the repo** on Therence's minikube: 6 pods from Docker Hub images, cache hit ~30× faster than generation (0.1 s vs 2–5 s) and free; paraphrase in English hits at 0.83 (threshold 0.80, close!), French version of the same question misses → confirms the need for a multilingual embedding model. Next: multilingual embeddings + threshold eval, answer validation, probes, then Istio. |
 | 2026-12-14 | Status review: no commit since 04/12. Ticked 3 boxes already done (both push, Docker Hub secrets, manifests on Docker Hub images). 48 days left; must-have next: Istio (12/20 + 18/20), security, proposal to the teacher, screenshots/report. |
+| 2026-12-14 | Istio step A: sidecar injection enabled for `tokenwise` (declarative, in `namespace.yaml`), postgres excluded by annotation (course convention). Pods 2/2 (native sidecars), all proxies synced with istiod 1.31.1, end-to-end request OK (miss then hit); gateway's Envoy log shows its outbound calls to cache-service and inference-service. Next: step B, Istio Gateway + VirtualService. |

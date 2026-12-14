@@ -26,6 +26,10 @@ spec:
     metadata:
       labels:
         app: postgres
+      annotations:
+        # No Istio proxy on the database (PostgreSQL speaks its own protocol, not HTTP),
+        # as in the course's servicemesh example
+        sidecar.istio.io/inject: "false"
     spec:
       containers:
         - name: postgres
