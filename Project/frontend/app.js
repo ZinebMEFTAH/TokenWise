@@ -72,6 +72,7 @@ async function start() {
       $("session-label").textContent = "Administrateur";
       show("admin-view");
       loadAdmin();
+      loadPending();
     } else {
       $("session-label").textContent = `Équipe ${me.team.name}`;
       $("u-quota").textContent = numberFormat.format(me.team.daily_token_quota);
@@ -131,7 +132,7 @@ $("ask-form").addEventListener("submit", async (event) => {
     const credits = result.credits_charged;
     const meta = result.cache_hit
       ? { kind: "hit", label: `Cache · ${formatSeconds(elapsed)} · 0 crédit · similarité ${result.similarity.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` }
-      : { kind: "miss", label: `Modèle · ${formatSeconds(elapsed)} · ${numberFormat.format(credits)} crédit${credits > 1 ? "s" : ""}` };
+      : { kind: "miss", label: `Modèle · ${formatSeconds(elapsed)} · ${numberFormat.format(credits)} crédit${credits > 1 ? "s" : ""}${result.pending_validation ? " · en attente de validation" : ""}` };
     addMessage("answer", result.answer, meta);
     // The usage-service counts the event in the background: refresh a moment later
     setTimeout(loadUsage, 1500);
@@ -204,7 +205,59 @@ async function loadAdmin() {
   }
 }
 
-$("refresh").addEventListener("click", loadAdmin);
+async function loadPending() {
+  $("pending-error").hidden = true;
+  try {
+    const entries = await api("/admin/pending");
+    $("pending-count").textContent = entries.length ? `${entries.length} en attente` : "";
+    if (!entries.length) {
+      const empty = document.createElement("li");
+      empty.className = "empty";
+      empty.textContent = "Aucune réponse en attente.";
+      $("pending-list").replaceChildren(empty);
+      return;
+    }
+    $("pending-list").replaceChildren(...entries.map((entry) => {
+      const item = document.createElement("li");
+      item.className = "pending-item";
+      const question = document.createElement("p");
+      question.className = "q";
+      question.textContent = entry.question;
+      const answer = document.createElement("p");
+      answer.className = "a";
+      answer.textContent = entry.answer;
+      const actions = document.createElement("div");
+      actions.className = "pending-actions";
+      const approve = document.createElement("button");
+      approve.type = "button";
+      approve.textContent = "Valider";
+      approve.addEventListener("click", () => decide("POST", `/admin/answers/${entry.id}/approve`));
+      const reject = document.createElement("button");
+      reject.type = "button";
+      reject.className = "reject";
+      reject.textContent = "Rejeter";
+      reject.addEventListener("click", () => decide("DELETE", `/admin/answers/${entry.id}`));
+      actions.append(approve, reject);
+      item.append(question, answer, actions);
+      return item;
+    }));
+  } catch (error) {
+    $("pending-error").textContent = error.message;
+    $("pending-error").hidden = false;
+  }
+}
+
+async function decide(method, path) {
+  try {
+    await api(path, { method });
+  } catch (error) {
+    $("pending-error").textContent = error.message;
+    $("pending-error").hidden = false;
+  }
+  loadPending();
+}
+
+$("refresh").addEventListener("click", () => { loadAdmin(); loadPending(); });
 $("days").addEventListener("change", loadAdmin);
 
 start();

@@ -41,8 +41,24 @@ spec:
                   key: POSTGRES_PASSWORD
             - name: CACHE_SIMILARITY_THRESHOLD
               value: "0.80"
-            - name: INFERENCE_SERVICE_URL
-              value: "http://inference-service/generate"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8001
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8001
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 384Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
 ---
 apiVersion: v1
 kind: Service

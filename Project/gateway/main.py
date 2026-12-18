@@ -323,6 +323,16 @@ def is_admin(api_key: str):
     )
 
 
+def require_admin(api_key: str):
+
+    if not is_admin(api_key):
+
+        raise HTTPException(
+            status_code=403,
+            detail="Admin key required"
+        )
+
+
 def fetch_usage(path: str):
 
     try:
@@ -386,12 +396,7 @@ def admin_usage(
     days: int = Query(default=7, ge=1, le=90)
 ):
 
-    if not is_admin(x_api_key):
-
-        raise HTTPException(
-            status_code=403,
-            detail="Admin key required"
-        )
+    require_admin(x_api_key)
 
     # Team names and quotas come from this service's database,
     # the counters from the usage-service (it only knows team ids)
@@ -447,6 +452,66 @@ def admin_usage(
             "credits": sum(row["credits"] for row in rows)
         }
     }
+
+
+def call_cache_service(method: str, path: str):
+
+    try:
+
+        response = httpx.request(
+            method,
+            f"{CACHE_SERVICE_URL}{path}",
+            timeout=10.0
+        )
+
+    except httpx.HTTPError:
+
+        raise HTTPException(
+            status_code=502,
+            detail="Cache service is unavailable"
+        )
+
+    if response.status_code == 404:
+
+        raise HTTPException(
+            status_code=404,
+            detail="Unknown answer"
+        )
+
+    if response.is_error:
+
+        raise HTTPException(
+            status_code=502,
+            detail="Cache service error"
+        )
+
+    return response.json()
+
+
+@app.get("/admin/pending")
+def pending_answers(x_api_key: str = Header(...)):
+
+    # Generated answers waiting for an admin before being served from the cache
+
+    require_admin(x_api_key)
+
+    return call_cache_service("GET", "/cache/pending")
+
+
+@app.post("/admin/answers/{entry_id}/approve")
+def approve_answer(entry_id: int, x_api_key: str = Header(...)):
+
+    require_admin(x_api_key)
+
+    return call_cache_service("POST", f"/cache/{entry_id}/approve")
+
+
+@app.delete("/admin/answers/{entry_id}")
+def reject_answer(entry_id: int, x_api_key: str = Header(...)):
+
+    require_admin(x_api_key)
+
+    return call_cache_service("DELETE", f"/cache/{entry_id}")
 
 
 @app.post("/answer")
@@ -601,6 +666,7 @@ def get_answer(
             "answer": answer,
             "cache_hit": False,
             "cache_entry_id": cache_entry_id,
+            "pending_validation": cache_entry_id is not None,
             "prompt_tokens": prompt_tokens,
             "completion_tokens": completion_tokens,
             "credits_charged": credits_charged,

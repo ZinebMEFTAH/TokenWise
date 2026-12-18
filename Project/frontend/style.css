@@ -177,7 +177,16 @@ main { padding: 24px; max-width: 1180px; margin: 0 auto; }
 .tile-value { font-size: 1.45rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .tile-label { font-size: 12.5px; color: var(--muted); }
 
+.admin { display: flex; flex-direction: column; gap: 20px; }
 .admin-controls { display: flex; align-items: center; gap: 8px; }
+
+.pending-list { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.pending-list .empty { color: var(--muted); font-size: 14px; }
+.pending-item { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.pending-item .q { font-weight: 600; }
+.pending-item .a { color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.pending-actions { display: flex; gap: 8px; }
+button.reject { background: transparent; color: var(--error); border: 1px solid var(--line); }
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; min-width: 640px; font-size: 14px; }
 th, td { padding: 10px 12px; text-align: left; border-top: 1px solid var(--line); }

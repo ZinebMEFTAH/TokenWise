@@ -5,5 +5,6 @@ CREATE TABLE IF NOT EXISTS cache_entries (
     question TEXT NOT NULL,
     answer TEXT NOT NULL,
     embedding VECTOR(384) NOT NULL,
+    validated BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );

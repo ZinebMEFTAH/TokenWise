@@ -1,4 +1,10 @@
+.venv/
 venv/
 __pycache__/
 *.pyc
 .DS_Store
+README.md
+tests/
+pytest.ini
+requirements-dev.txt
+.pytest_cache/

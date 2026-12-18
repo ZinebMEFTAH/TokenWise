@@ -10,7 +10,7 @@
 - Code on **one GitHub repo for the binôme** (with Zineb Meftah): https://github.com/ZinebMEFTAH/TokenWise
 - **Mini report** with screenshots + **individual Google Labs screenshots** for each member
 - Emailed to benoit.charroux@gmail.com
-- **Deadline: 31 January 2027.** About 11 weeks from 12/11, including the holidays, so the 8-week plan fits but leaves little slack for the bonuses.
+- **Deadline: 4 January 2027** (moved forward from 31/01, announced 18/12).
 - Grading priority: number of integrated technologies > code > features > presentation
 
 ## Status
@@ -80,15 +80,16 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 
 - [x] `gateway` (FastAPI, Zineb 02/12): `POST /answer` with `X-API-Key`, cache lookup then inference, stores new answers in the cache; Swagger on `/docs`
 - [x] `cache-service` (FastAPI, Zineb 01/12): embeddings + pgvector cosine search (`/cache/lookup`), store answers (`/cache`). Uses sentence-transformers `all-MiniLM-L6-v2` (English-only, torch) instead of a multilingual fastembed model
-- [ ] cache-service: switch to a multilingual embedding model (questions in French) and lighter image (fastembed/ONNX)
+- [x] cache-service: multilingual model `paraphrase-multilingual-MiniLM-L12-v2` with fastembed (ONNX, no PyTorch), same 384 dims; threshold 0.80 checked on 16 pairs (6/8 paraphrases hit, French ↔ English included, 0/8 wrong) — see cache-service/README
 - [x] PostgreSQL + pgvector tables (Zineb): `teams` (hashed API key, daily quota, reserved tokens), `cache_entries` (question, answer, vector 384), `usage_logs`
-- [ ] `cache_entries`: add `validated` flag (+ team / TTL) for the answer-validation feature
+- [x] `cache_entries.validated` (in the SQL + added by the cache-service at start-up on existing databases)
 - [ ] Cache warm-up script: load the FAQ (question/answer pairs) into the cache
 - [ ] `docker-compose.yml` for local dev (all services + db)
 - [x] K8s: Deployment + Service for gateway and cache-service; PostgreSQL StatefulSet + volumeClaimTemplate + Secret + init-SQL ConfigMap (Zineb)
 - [x] Reproducible database setup: `k8s/deploy.sh` creates `postgres-secret` (random password, never in Git) and the `postgres-init` ConfigMap from `database/*.sql`; `k8s/create-team.sh` creates a team + API key (hash only stored). Tested on Therence's minikube: 3 tables + pgvector created, key accepted by the gateway's hash, SQL-injection-safe
 - [x] Images on Docker Hub instead of local-only `imagePullPolicy: Never`: manifests point to `zineb36/tokenwise-<service>:latest`, published by the CI
-- [ ] Probes + resources on gateway, cache-service, postgres (prof's convention)
+- [x] Probes + resources on gateway and cache-service
+- [ ] Probes + resources on postgres
 - [x] Gateway ↔ cache ↔ inference works end to end in minikube (Zineb, 02/12: miss → generated + credits charged, same question → cache hit, 0 credits; usage rows checked) (**second service linked = 14/20**, **database = 16/20**)
 - [x] Full stack re-run on Therence's minikube from the repo only (`deploy.sh`, images from Docker Hub, 04/12): new question MISS 4.0 s / 112 credits; same question HIT 0.13 s / 0 credits; English paraphrase HIT (similarity 0.83); same question in French MISS (English-only embeddings); wrong key 401; team with 100 credits 402; usage_logs match, no reservation left over
 
@@ -102,16 +103,16 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 - [ ] Kiali graph screenshot of the mesh (Therence: port-forward svc/kiali 20001, namespace tokenwise, Display → Security)
 - [x] API keys per team + daily token quota with reservation before generation and settlement on real tokens; 402 when credits are insufficient (Zineb)
 - [x] Usage log: team, cache hit/miss, tokens, credits, latency (Zineb)
-- [ ] Answer validation: generated answers stored as "pending"; endpoint for an agent to approve/reject (or 👍 feedback); only approved answers are served from the cache
+- [x] Answer validation: generated answers stored as pending (no duplicate while pending), only validated ones served; admin `GET /admin/pending`, `POST /admin/answers/{id}/approve`, `DELETE /admin/answers/{id}` (through the gateway); "Réponses à valider" section in the admin console. Tested: same question before validation → miss; after approval the English version hits (0.83)
 - [x] inference-service unit tests: 7 pytest tests with a fake backend (httpx.MockTransport)
 - [x] CI green on GitHub for the 3 services (04/12, commit `c785ac7`): images `zineb36/tokenwise-<service>:sha-<commit>` + `latest` on Docker Hub (compressed: inference 53 MB, gateway 64 MB, cache-service 460 MB)
 - [ ] Trivy scan in the CI (fail on critical)
 - [x] CI workflows for the 3 services: one reusable workflow `_service.yml` (tests if a `tests/` folder exists → build → push on main, build-only on pull requests) + `inference-service.yml`, `gateway.yml`, `cache-service.yml` triggered by changes in their folder
-- [ ] Unit tests for gateway and cache-service
+- [x] Unit tests: gateway 11 (admin key, /me, admin endpoints refuse a team key, events never raise, cache hit free and published, no credits → model never called), cache-service 7 (threshold, lookup only validated, no duplicate pending)
 - [ ] gateway: return a clean 503 when PostgreSQL is down (today an unhandled exception → raw 500)
-- [ ] cache-service: bake the embedding model into the image (today downloaded from Hugging Face at every pod start)
-- [ ] cache-service + gateway: `PYTHONUNBUFFERED=1` in the Dockerfiles (today `print()` messages never reach `kubectl logs`)
-- [ ] Pin versions in gateway/cache-service requirements.txt; cache-service image non-root; remove `.DS_Store` and the old proposal PDF duplicate
+- [x] cache-service: embedding model downloaded at build time, `HF_HUB_OFFLINE=1` at run time
+- [x] cache-service + gateway: `PYTHONUNBUFFERED=1` / logging, messages visible in `kubectl logs`
+- [x] Pinned versions in gateway/cache-service requirements.txt; cache-service image non-root; `.DS_Store` and the old proposal PDF duplicate removed
 
 ## Weeks 7–8: Security + resilience (→ 18/20)
 
@@ -212,3 +213,5 @@ Decided 14/12: plain HTML + JavaScript served by nginx, behind the Istio entry p
 | 2026-12-14 | Frontend step 1 (server side): admin key Secret + `admin-key.sh`, gateway `/me`, `/usage`, `/admin/usage`, usage-service `/usage`. Tested in the cluster with images built in minikube (`:test`, pull policy patched): after the push, set gateway and usage-service back to `:latest` + `imagePullPolicy: Always`. Next: frontend page. |
 | 2026-12-14 | Frontend step 2: page written and tested in the browser through a local dev proxy to the Istio entry point (team and admin views). Bug fixed: views' `display: grid` overrode the `hidden` attribute. CI green for the step-1 gateway/usage-service changes, deployments back on `:latest`. Next: step 3, nginx image + CI + K8s + Istio route `/`. |
 | 2026-12-14 | Comment cleanup across the codebase (187 lines removed, no code change, tests green). End of day: commits `5dbc162` (frontend) and `f8fd709` (comments) not pushed yet. Next session: push, then frontend step 3 (nginx image + CI + K8s + Istio route `/`), clean up the test teams before the demo, NetworkPolicy for postgres, GKE, report. |
+| 2026-12-18 | **Deadline moved to 04/01/2027.** Doing now: multilingual embeddings, answer validation, gateway/cache tests, test-team cleanup. |
+| 2026-12-18 | Done: multilingual embeddings (fastembed, model in the image, threshold 0.80 measured), answer validation (pending → admin approves/rejects, console section), tests for gateway (11) and cache-service (7), probes/resources, pinned deps. Database cleaned: only `therence-demo` kept, cache emptied (old embeddings not comparable). Tested in the cluster with `:test` images; after the push, set gateway and cache-service back to `:latest` + Always. Next: push, frontend in K8s, NetworkPolicy, screenshots, report (deadline 04/01). |

@@ -1,16 +1,23 @@
 FROM python:3.12-slim
 
+ENV PYTHONUNBUFFERED=1 \
+    MODEL_DIR=/models
+
 WORKDIR /app
 
 COPY requirements.txt .
-
-# CPU-only PyTorch: the default wheel also ships the CUDA libraries (several GB)
-RUN pip install --no-cache-dir torch \
-    --index-url https://download.pytorch.org/whl/cpu
-
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY . .
+# Download the embedding model at build time, not at every pod start
+RUN python -c "from fastembed import TextEmbedding; TextEmbedding('sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2', cache_dir='/models')"
+
+COPY main.py .
+
+RUN useradd --create-home appuser && chown -R appuser /models
+USER appuser
+
+# The model is in the image: never reach Hugging Face at run time
+ENV HF_HUB_OFFLINE=1
 
 EXPOSE 8001
 

@@ -1,5 +1,8 @@
 FROM python:3.12-slim
 
+# Print logs immediately (otherwise Python buffers them and kubectl logs shows nothing)
+ENV PYTHONUNBUFFERED=1
+
 WORKDIR /app
 
 COPY requirements.txt .

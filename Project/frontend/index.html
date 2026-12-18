@@ -98,6 +98,16 @@
       </div>
       <p class="error" id="admin-error" role="alert" hidden></p>
     </section>
+
+    <section class="card">
+      <div class="admin-head">
+        <h2>Réponses à valider</h2>
+        <span class="muted small" id="pending-count"></span>
+      </div>
+      <p class="muted small">Une réponse générée par le modèle n'est resservie depuis le cache qu'une fois validée.</p>
+      <ol class="pending-list" id="pending-list"></ol>
+      <p class="error" id="pending-error" role="alert" hidden></p>
+    </section>
   </main>
 
   <script src="app.js"></script>
