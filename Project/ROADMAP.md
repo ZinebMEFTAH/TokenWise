@@ -136,7 +136,7 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 - [x] `usage-service`: background thread BRPOPs events → own table `team_daily_usage` (created by the service, upsert per team/day); invalid events set aside in `tokenwise:events:invalid`; event put back if the DB is down; `GET /teams/{id}/usage`, `/queue`, `/health`, `/ready`; 13 unit tests. Tested locally against the cluster's Redis + Postgres: 5 events → exact counters, 4 events pushed while stopped → all counted after restart
 - [ ] Demo: stop the consumer, events wait in the Redis list, restart it, it catches up
 - [x] usage-service: Dockerfile (non-root, unbuffered logs), CI workflow (green), `k8s/usage-service.yaml`, AuthorizationPolicy (only the gateway: intruder → 403), in deploy.sh. Deployed: the 3 events waiting since step 3 were consumed, counters exact
-- [ ] Screenshots for the event-driven part (`/queue` growing while the consumer is stopped, then back to 0)
+- [ ] Screenshots for the event-driven part: `k8s/events-demo.sh` (tested: 5 events wait while the usage-service is stopped, all counted after restart)
 
 ## Frontend (presentation)
 
@@ -146,7 +146,7 @@ Decided 14/12: plain HTML + JavaScript served by nginx, behind the Istio entry p
 - [x] Gateway: `GET /me` (team or admin), `GET /usage` (own team only, from the usage-service), `GET /admin/usage` (admin only: team names/quotas from the DB + counters from the usage-service); usage-service `GET /usage` (all teams). Tested through Istio: team sees only itself, team key on admin endpoint → 403, admin sees every team
 - [x] Frontend page (`frontend/`: index.html, app.js, style.css, no framework): login with the API key (sessionStorage, logout), team view (support chat with "Cache / Modèle" badge: time, credits, similarity; own 7-day usage refreshed after each answer), admin view (totals + table of every team, period 1/7/30 days). Answers rendered with textContent (model output never injected as HTML). Tested in a browser against the cluster: model 1,9 s / 91 credits then cache 0,08 s / 0 credit; admin sees 12 teams
 - [x] Frontend in Kubernetes: nginx-unprivileged image (non-root, 8080), `k8s/frontend.yaml`, VirtualService route `/` (after `/tokenwise/`), AuthorizationPolicy (ingress only), in deploy.sh; shared CI gets `python: false` (no test job). Console opens at http://localhost:31380; security-check now 10/10 (intruder → frontend 403)
-- [ ] Frontend CI green and deployment on `zineb36/tokenwise-frontend:latest`
+- [x] Frontend CI green (test job skipped) and deployment on `zineb36/tokenwise-frontend:latest`; every deployment now runs the CI images
 - [ ] Demo in the browser + screenshots
 
 ## End: bonuses (→ 20/20 and extra points)
@@ -156,12 +156,12 @@ Decided 14/12: plain HTML + JavaScript served by nginx, behind the Istio entry p
 - [ ] **Speculative decoding** (local mode only): llama.cpp `--model-draft` with 0.5B; tokens/s, acceptance rate, effect of k
 - [ ] Observability: Kiali, Prometheus + Grafana (cache hit rate, latency, per team), Jaeger trace
 - [ ] HorizontalPodAutoscaler on inference-service
-- [ ] **Cloud**: GKE + Terraform (`terraform apply` recreates the cluster)
+- [ ] ~~**Cloud**: GKE + Terraform~~ dropped 18/12 (no Google Cloud account); the manifests are cloud-ready (PVCs become persistent disks), to be said in the report
 - [ ] *(optional)* Kafka/Redpanda events + nightly stats CronJob
 
 ## Demo + report
 
-- [ ] Minimal frontend: support chat widget + admin page (hit rate, cost per team, pending answers)
+- [x] Minimal frontend: support chat + admin page (hit rate, credits per team, pending answers)
 - [ ] Locust load test (~1000 questions drawn from the support dataset, several teams, paraphrases of the same intents)
 - [ ] Measured: cost avoided in € (API mode), % served by cache, latency cached vs generated, per-team usage, over-quota refusal
 - [ ] Resilience demo: delete an inference pod during the test, count failed requests
@@ -218,3 +218,5 @@ Decided 14/12: plain HTML + JavaScript served by nginx, behind the Istio entry p
 | 2026-12-18 | Done: multilingual embeddings (fastembed, model in the image, threshold 0.80 measured), answer validation (pending → admin approves/rejects, console section), tests for gateway (11) and cache-service (7), probes/resources, pinned deps. Database cleaned: only `therence-demo` kept, cache emptied (old embeddings not comparable). Tested in the cluster with `:test` images; after the push, set gateway and cache-service back to `:latest` + Always. Next: push, frontend in K8s, NetworkPolicy, screenshots, report (deadline 04/01). |
 | 2026-12-18 | Frontend deployed in the cluster behind Istio (`/` → console, `/tokenwise/` → gateway). Pitfalls: a `.dockerignore` listing `Dockerfile` broke `minikube image build`, which still exits 0 on failure. CI green for the multilingual cache + validation (gateway, cache-service back on `:latest`). Frontend still on its `:test` image until its CI runs. |
 | 2026-12-18 | NetworkPolicies for PostgreSQL and Redis, tested (with vs without policy). Recent minikube's kindnet enforces them, so the cluster did not need to be recreated with Calico. **All 18/20 security items done** (Istio entry, mTLS STRICT, AuthorizationPolicy, RBAC, NetworkPolicy). Next: GKE (20/20), screenshots, report. |
+| 2026-12-18 | Decision: no GKE (no cloud account), focus on screenshots and the report for 04/01. |
+| 2026-12-18 | CI green for the 5 services, frontend on its CI image. `k8s/events-demo.sh` for the event-driven screenshot. Screenshot checklist in `docs/report/captures/README.md`. Next: Therence takes the screenshots, report written in LaTeX in `docs/report/`. |
