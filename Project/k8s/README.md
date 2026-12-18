@@ -17,10 +17,11 @@ Everything runs in the `tokenwise` namespace. Images come from Docker Hub (`zine
 | `llama-server.yaml` | Local model backend: PVC `models` (2 Gi), init container that downloads the GGUF model once, llama.cpp with `-t 4` (= CPU limit), Service port 80 → 8080 |
 | `inference-service.yaml` | ConfigMap `inference-config` (backend URL + model), 2 replicas, liveness `/health`, readiness `/ready`, optional Secret `llm-api-key` |
 | `cache-service.yaml` | Embeddings + pgvector search, Service port 80 → 8001 |
+| `frontend.yaml` | Web console (nginx, non-root), reached through the Istio entry point at `/`; only the ingress may call it |
 | `usage-service.yaml` | Event consumer (BRPOP on the Redis list) + per-team usage API; DB credentials from the Secret; internal only (AuthorizationPolicy: gateway) |
 | `gateway.yaml` | Our gateway service (`POST /answer` with `X-API-Key`), Service port 80 → 8000 |
 | `istio/security.yaml` | `PeerAuthentication` STRICT (mTLS only) + one `AuthorizationPolicy` per service: ingress → gateway → cache / inference → llama; anyone else gets 403 |
-| `istio/gateway.yaml` | Istio entry point: Gateway `microservice-gateway` (port 80) + VirtualService `/tokenwise/` → gateway, timeout 60 s, retries only on connection failures. Nothing else is exposed |
+| `istio/gateway.yaml` | Istio entry point: Gateway `microservice-gateway` (port 80) + VirtualService: `/tokenwise/` → gateway (timeout 60 s, retries only on connection failures), `/` → web console. Nothing else is exposed |
 
 ## Deploy on minikube
 
@@ -38,6 +39,13 @@ curl -s localhost:31380/tokenwise/answer -H 'X-API-Key: <key>' -H 'Content-Type:
 
 The SQL files in `../database/` only run on the **first** start of PostgreSQL (empty volume). After changing them, reset the database:
 `kubectl -n tokenwise delete statefulset postgres && kubectl -n tokenwise delete pvc postgres-storage-postgres-0`, then run `deploy.sh` again.
+
+## Open the web console
+
+```bash
+kubectl -n istio-system port-forward deployment/istio-ingressgateway 31380:8080
+# then open http://localhost:31380 and paste a team key (create-team.sh) or the admin key (admin-key.sh)
+```
 
 ## Observe the mesh (Kiali)
 

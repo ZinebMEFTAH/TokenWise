@@ -1,7 +1,7 @@
 # Entry point of the cluster (same pattern as the course's servicemesh example):
 # the Istio ingress gateway accepts HTTP on port 80, and the VirtualService sends
-# /tokenwise/... to our gateway service. Only the gateway is exposed: cache-service,
-# inference-service, llama-server and postgres stay reachable from inside the cluster only.
+# /tokenwise/... to our gateway service and everything else to the web console. Only these
+# two are exposed: the other services stay reachable from inside the cluster only.
 #
 # Try it:  kubectl -n istio-system port-forward deployment/istio-ingressgateway 31380:8080
 #          curl localhost:31380/tokenwise/health
@@ -50,3 +50,12 @@ spec:
         attempts: 2
         perTryTimeout: 60s
         retryOn: connect-failure,refused-stream
+    # Everything else: the web console
+    - match:
+        - uri:
+            prefix: /
+      route:
+        - destination:
+            host: frontend.tokenwise.svc.cluster.local
+            port:
+              number: 80

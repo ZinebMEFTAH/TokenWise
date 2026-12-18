@@ -64,6 +64,7 @@ check "intruder (no rights) → gateway, skipping ingress" 403 "$(from_pod intru
 check "intruder (no rights) → cache-service"         403 "$(from_pod intruder http://cache-service/health)"
 check "intruder (no rights) → inference-service"     403 "$(from_pod intruder http://inference-service/health)"
 check "intruder (no rights) → llama-server"          403 "$(from_pod intruder http://llama-server/health)"
+check "intruder (no rights) → frontend, skipping ingress" 403 "$(from_pod intruder http://frontend/)"
 check "gateway → cache-service (allowed)"            200 "$(from_gateway http://cache-service/health)"
 check "gateway → inference-service (allowed)"        200 "$(from_gateway http://inference-service/health)"
 check "gateway → llama-server (skips a hop)"         403 "$(from_gateway http://llama-server/health)"

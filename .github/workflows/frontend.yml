@@ -1,0 +1,24 @@
+# CI for Project/frontend: the steps are in _service.yml (shared by all services).
+name: frontend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Project/frontend/**"
+      - ".github/workflows/frontend.yml"
+      - ".github/workflows/_service.yml"
+  pull_request:
+    paths:
+      - "Project/frontend/**"
+      - ".github/workflows/frontend.yml"
+      - ".github/workflows/_service.yml"
+  workflow_dispatch:
+
+jobs:
+  ci:
+    uses: ./.github/workflows/_service.yml
+    with:
+      service: frontend
+      python: false
+    secrets: inherit

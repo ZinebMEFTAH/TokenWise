@@ -42,6 +42,7 @@ kubectl apply -f "$K8S_DIR/inference-service.yaml"
 kubectl apply -f "$K8S_DIR/cache-service.yaml"
 kubectl apply -f "$K8S_DIR/gateway.yaml"
 kubectl apply -f "$K8S_DIR/usage-service.yaml"
+kubectl apply -f "$K8S_DIR/frontend.yaml"
 
 kubectl apply -f "$K8S_DIR/istio/gateway.yaml"
 

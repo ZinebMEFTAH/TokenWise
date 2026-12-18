@@ -14,9 +14,15 @@ on:
         description: Folder name in Project/ (also the image name after "tokenwise-")
         required: true
         type: string
+      python:
+        description: "false for a service without Python code (the frontend): no test job"
+        required: false
+        type: boolean
+        default: true
 
 jobs:
   test:
+    if: inputs.python
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -41,6 +47,8 @@ jobs:
   # On a pull request: build only, to check the Dockerfile. On main: build and push.
   build-and-push:
     needs: test
+    # Also runs when the test job was skipped (python: false), never when it failed
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     env:
       # The username may be stored as a variable or as a secret (then GitHub shows it as *** in logs)
