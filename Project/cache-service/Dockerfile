@@ -16,7 +16,7 @@ COPY main.py .
 RUN useradd --create-home appuser && chown -R appuser /models
 USER appuser
 
-# The model is in the image: never reach Hugging Face at run time
+# The model is already in the image, so no Hugging Face call when the pod starts
 ENV HF_HUB_OFFLINE=1
 
 EXPOSE 8001

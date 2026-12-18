@@ -10,17 +10,17 @@ from fastembed import TextEmbedding
 from pydantic import BaseModel
 
 
-# Multilingual: a question asked in French matches the same question in English
+# Multilingual model, so a question in French can match the same question in English
 EMBEDDING_MODEL = os.getenv(
     "EMBEDDING_MODEL",
     "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 )
 
-# Downloaded into the image at build time (see Dockerfile)
+# The Dockerfile downloads the model into this folder
 MODEL_DIR = os.getenv("MODEL_DIR", "/models")
 
-# Chosen on paraphrase / different-intent pairs (README): 0.80 served 6 of 8
-# paraphrases from the cache (French included) and 0 of 8 wrong answers
+# Picked on 16 question pairs (see README): at 0.80, 6 of 8 paraphrases hit the
+# cache (French included) and none of the 8 different questions did
 SIMILARITY_THRESHOLD = float(
     os.getenv("CACHE_SIMILARITY_THRESHOLD", "0.80")
 )
@@ -44,7 +44,7 @@ def get_db_connection():
 
 def add_validation_column():
 
-    # The init SQL only runs on an empty database: add the column to existing ones
+    # The init SQL only runs on an empty database, so older databases get the column here
     try:
 
         with get_db_connection() as conn:
@@ -213,7 +213,7 @@ def lookup_cache(request: QuestionRequest):
 
         embedding = generate_embedding(request.question)
 
-        # Only answers approved by an admin are served
+        # validated answers only
         cached_entry = search_cache(embedding)
 
         if is_cache_hit(cached_entry):
@@ -246,8 +246,8 @@ def lookup_cache(request: QuestionRequest):
 @app.post("/cache")
 def store_cache(request: CacheEntryRequest):
 
-    # New answers wait for an admin's approval before being served.
-    # The same question asked again before approval does not add a second entry.
+    # New answers stay pending until an admin approves them. If the same question
+    # comes back before that, we keep the pending one instead of adding a copy.
 
     try:
 

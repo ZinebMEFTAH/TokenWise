@@ -1,7 +1,6 @@
-# Local model backend: llama.cpp server + Qwen2.5-1.5B (only used in local mode)
-#
-# The model file (1.1 GB) is not in any image: an init container downloads it
-# once into a persistent volume, and later pod restarts reuse it.
+# Local model backend: llama.cpp server + Qwen2.5-1.5B (only used in local mode).
+# The model file (1.1 GB) is not in an image. An init container downloads it once
+# into a persistent volume and later restarts reuse it.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -48,8 +47,8 @@ spec:
       containers:
         - name: llama-server
           image: ghcr.io/ggml-org/llama.cpp:server
-          # -t 4: as many threads as the CPU limit, otherwise llama.cpp starts one per node core
-          # and the pod gets throttled (measured: 10-12 s per answer instead of ~2 s)
+          # -t 4 = the CPU limit. By default llama.cpp starts one thread per node core and the
+          # pod gets throttled: we measured 10-12 s per answer instead of about 2 s
           args: ["-m", "/models/qwen2.5-1.5b-instruct-q4_k_m.gguf", "--host", "0.0.0.0", "--port", "8080", "-c", "4096", "-t", "4"]
           ports:
             - containerPort: 8080

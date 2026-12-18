@@ -1,6 +1,6 @@
-# inference-service: FastAPI adapter in front of the model.
-# The backend is chosen here, in the ConfigMap (local llama.cpp or external API);
-# the API key, if any, comes from the optional Secret "llm-api-key".
+# inference-service, the adapter in front of the model. Switch between local llama.cpp
+# and an external API in the ConfigMap below; an API key goes in the optional
+# "llm-api-key" Secret.
 apiVersion: v1
 kind: ConfigMap
 metadata:

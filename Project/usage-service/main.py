@@ -1,9 +1,9 @@
-"""usage-service: the consumer side of TokenWise's event-driven part.
+"""usage-service: consumer side of TokenWise's event-driven part.
 
 The gateway LPUSHes one JSON event per answered question onto a Redis list.
-A background thread here BRPOPs them and keeps this service's own partial copy of
-the data: per-team, per-day counters in the team_daily_usage table, which only this
-service writes. The REST API reads that copy.
+A background thread BRPOPs them and updates per-team, per-day counters in the
+team_daily_usage table. Only this service writes that table, and the REST API
+reads from it.
 """
 import json
 import logging
@@ -44,7 +44,7 @@ def parse_event(raw) -> dict:
 
     for field in NUMBER_FIELDS:
         value = event.get(field)
-        # bool is a subclass of int in Python: refuse true/false where a number is expected
+        # bool is a subclass of int in Python, so true/false would pass as a number
         if not isinstance(value, int) or isinstance(value, bool) or value < 0:
             raise InvalidEvent(f"bad field {field}")
     if not isinstance(event.get("cache_hit"), bool):
@@ -79,7 +79,7 @@ CREATE TABLE IF NOT EXISTS team_daily_usage (
 )
 """
 
-# Creates the team's row for that day, or adds the event to it
+# creates the team's row for that day, or adds the event to it
 COUNT_EVENT = """
 INSERT INTO team_daily_usage
     (team_id, day, questions, cache_hits, prompt_tokens, completion_tokens, credits, total_latency_ms)
@@ -122,7 +122,7 @@ def consume(stop: threading.Event):
                 conn.commit()
                 log.info("connected to the database, waiting for events on %s", QUEUE)
 
-            # Wait up to 5 s for an event, so the thread notices a shutdown request
+            # 5 s timeout so the thread notices when the app shuts down
             item = queue.brpop(QUEUE, timeout=5)
             if item is None:
                 continue
@@ -131,7 +131,7 @@ def consume(stop: threading.Event):
             try:
                 event = parse_event(raw)
             except InvalidEvent as error:
-                # Never block the queue on a bad message: set it aside and go on
+                # a bad message goes to the side list so it does not block the queue
                 log.warning("invalid event (%s), moved to %s", error, INVALID_QUEUE)
                 queue.lpush(INVALID_QUEUE, raw)
                 continue
@@ -143,7 +143,7 @@ def consume(stop: threading.Event):
         except psycopg.Error as error:
             log.error("database error: %s; retrying in 2 s", error)
             if raw is not None:
-                # Put the event back where it was (BRPOP takes from the right end)
+                # put the event back at the end BRPOP reads from
                 try:
                     queue.rpush(QUEUE, raw)
                 except redis.RedisError:
@@ -220,13 +220,13 @@ def summarize_teams(rows: list) -> list:
 
 @app.get("/health")
 def health():
-    # Liveness: the process is up
+    # liveness probe
     return {"status": "ok"}
 
 
 @app.get("/ready")
 def ready():
-    # Readiness: Redis and the database answer
+    # readiness probe: only ready when Redis and the database answer
     try:
         redis_client().ping()
         with db_connect() as conn:
@@ -265,7 +265,7 @@ def team_usage(team_id: int, days: int = Query(default=7, ge=1, le=90)):
 
 @app.get("/usage")
 def all_teams_usage(days: int = Query(default=7, ge=1, le=90)):
-    # Read by the gateway's admin view
+    # used by the gateway's admin view
     try:
         with db_connect() as conn:
             rows = conn.execute(

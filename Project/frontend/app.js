@@ -1,5 +1,5 @@
-// TokenWise console: talks to the gateway through the Istio entry point (/tokenwise/...).
-// The API key is kept in sessionStorage: it is forgotten when the tab is closed.
+// TokenWise console. It calls the gateway through the Istio entry point (/tokenwise/...).
+// The API key lives in sessionStorage, so it is gone once the tab is closed.
 
 const API = "/tokenwise";
 const KEY_STORAGE = "tokenwise-key";
@@ -99,7 +99,7 @@ function addMessage(kind, text, meta) {
   const item = document.createElement("li");
   item.className = `message ${kind}`;
   const body = document.createElement("p");
-  body.textContent = text; // textContent, never innerHTML: the model's answer is not trusted HTML
+  body.textContent = text; // textContent and not innerHTML, the model's answer could contain HTML
   item.append(body);
   if (meta) {
     const badge = document.createElement("span");
@@ -134,7 +134,7 @@ $("ask-form").addEventListener("submit", async (event) => {
       ? { kind: "hit", label: `Cache · ${formatSeconds(elapsed)} · 0 crédit · similarité ${result.similarity.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` }
       : { kind: "miss", label: `Modèle · ${formatSeconds(elapsed)} · ${numberFormat.format(credits)} crédit${credits > 1 ? "s" : ""}${result.pending_validation ? " · en attente de validation" : ""}` };
     addMessage("answer", result.answer, meta);
-    // The usage-service counts the event in the background: refresh a moment later
+    // the usage-service counts the event in the background, so refresh a bit later
     setTimeout(loadUsage, 1500);
   } catch (error) {
     pending.remove();

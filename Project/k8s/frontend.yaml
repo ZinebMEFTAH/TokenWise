@@ -1,5 +1,5 @@
-# Web console (static HTML/JS served by nginx). It only talks to the gateway, through
-# the same Istio entry point: the browser calls /tokenwise/..., so no CORS is needed.
+# Web console, static HTML/JS served by nginx. The browser calls the gateway on
+# /tokenwise/... through the same entry point, so we don't need CORS.
 apiVersion: apps/v1
 kind: Deployment
 metadata:

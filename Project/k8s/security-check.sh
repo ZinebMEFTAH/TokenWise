@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
-# Shows that the Istio security rules (istio/security.yaml) do their job.
-# Creates two throw-away "attacker" pods, tries every call, prints expected vs got,
-# then deletes the pods.
+# Checks the Istio rules from istio/security.yaml. Two throw-away pods try every call,
+# the script prints what was expected and what happened, then deletes them.
 #
-#   outsider : no Istio proxy (outside the mesh)  → blocked by mTLS STRICT (no answer)
-#   intruder : in the mesh, but its identity has no rights → 403 from the AuthorizationPolicies
+#   outsider: no Istio proxy, so mTLS STRICT drops it (no answer at all)
+#   intruder: in the mesh but with no rights, so the AuthorizationPolicies answer 403
 #
 # Usage:  Project/k8s/security-check.sh
 set -uo pipefail
@@ -43,7 +42,7 @@ kubectl -n "$NS" wait --for=condition=ready pod/outsider pod/intruder --timeout=
 from_pod() {
   kubectl -n "$NS" exec "$1" -c curl -- sh -c "curl -s -o /dev/null -m 5 -w '%{http_code}' $2 || true" 2>/dev/null
 }
-# Same, but from inside the gateway pod (it has Python, not curl)
+# same thing from the gateway pod, which has Python but no curl
 from_gateway() {
   kubectl -n "$NS" exec deploy/gateway -c gateway -- python -c "
 import urllib.request, urllib.error

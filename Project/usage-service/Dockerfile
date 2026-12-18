@@ -1,11 +1,11 @@
 FROM python:3.12-slim
 
-# Print logs immediately (otherwise Python buffers them and kubectl logs shows nothing)
+# Without this Python buffers its output and kubectl logs stays empty
 ENV PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
-# Dependencies first: this layer is reused as long as requirements.txt does not change
+# Dependencies first, so this layer is cached until requirements.txt changes
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 

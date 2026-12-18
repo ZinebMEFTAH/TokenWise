@@ -1,9 +1,8 @@
-# Network-level firewall for the two data stores, enforced by the cluster's network plugin
-# (kindnet in recent minikube versions, Calico elsewhere; some plugins silently ignore them).
+# Network firewall for PostgreSQL and Redis. The cluster's network plugin enforces it
+# (kindnet on recent minikube, Calico elsewhere); some plugins just ignore these rules.
 #
-# PostgreSQL has no Istio proxy, so the AuthorizationPolicies cannot protect it: this is
-# what stops any other pod from even opening a connection to it. Redis is also covered
-# by Istio; the rule below is a second, independent layer.
+# PostgreSQL has no Istio proxy, so this is the only thing that stops other pods from
+# connecting to it. Redis is already covered by Istio, this adds a second layer.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

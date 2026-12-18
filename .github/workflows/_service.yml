@@ -1,8 +1,7 @@
-# Reusable CI for one service of Project/: run its tests, then build its Docker
-# image and push it to Docker Hub as <DOCKERHUB_USERNAME>/tokenwise-<service>.
-# Called by one small workflow per service.
+# Shared CI, called by one small workflow per service. Runs the service's tests,
+# then builds its image and pushes it to Docker Hub as <user>/tokenwise-<service>.
 #
-# Needs, in the GitHub repo settings (Settings > Secrets and variables > Actions):
+# Needs in the repo settings (Settings > Secrets and variables > Actions):
 #   DOCKERHUB_USERNAME  Docker Hub account that owns the images (variable, or secret)
 #   DOCKERHUB_TOKEN     secret: Docker Hub access token (Read & Write) of that account
 name: service
@@ -44,21 +43,21 @@ jobs:
           if [ -f requirements-dev.txt ]; then pip install -r requirements-dev.txt; fi
           pytest -v
 
-  # On a pull request: build only, to check the Dockerfile. On main: build and push.
+  # Pull requests only build the image (to check the Dockerfile), main also pushes it
   build-and-push:
     needs: test
-    # Also runs when the test job was skipped (python: false), never when it failed
+    # Still runs when the test job is skipped (frontend), but not when it failed
     if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     env:
-      # The username may be stored as a variable or as a secret (then GitHub shows it as *** in logs)
+      # The username can be a variable or a secret (as a secret it shows up as *** in the logs)
       DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME || secrets.DOCKERHUB_USERNAME }}
       IMAGE: ${{ vars.DOCKERHUB_USERNAME || secrets.DOCKERHUB_USERNAME || 'tokenwise' }}/tokenwise-${{ inputs.service }}
       PUSH: ${{ github.event_name != 'pull_request' }}
     steps:
       - uses: actions/checkout@v7
-      # Tag = short commit id: every image points to the exact code it was built from,
-      # and a published tag is never overwritten
+      # Tagged with the short commit id, so each image matches the exact code it was
+      # built from and a published tag is never reused
       - run: echo "TAG=sha-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
       - uses: docker/setup-buildx-action@v4
       - if: env.PUSH == 'true'

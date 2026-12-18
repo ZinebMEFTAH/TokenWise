@@ -1,6 +1,6 @@
 FROM python:3.12-slim
 
-# Print logs immediately (otherwise Python buffers them and kubectl logs shows nothing)
+# Without this Python buffers its output and kubectl logs stays empty
 ENV PYTHONUNBUFFERED=1
 
 WORKDIR /app

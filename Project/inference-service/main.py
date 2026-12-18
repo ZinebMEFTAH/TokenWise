@@ -1,9 +1,9 @@
-"""inference-service: a thin adapter in front of the language model.
+"""inference-service: small adapter in front of the language model.
 
-The backend is chosen by configuration only (no code change):
-- local mode: llama.cpp server running in the cluster
-- API mode:   any OpenAI-compatible provider (OpenAI, Mistral, ...)
-Both expose the same endpoint: POST {LLM_BASE_URL}/chat/completions.
+The backend only depends on the configuration:
+- local mode: the llama.cpp server running in the cluster
+- API mode: any OpenAI-compatible provider (OpenAI, Mistral, ...)
+Both answer on POST {LLM_BASE_URL}/chat/completions, so the code is the same.
 """
 import os
 import time
@@ -14,7 +14,7 @@ import httpx
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
-# Configuration (ConfigMap + Secret in Kubernetes)
+# Set by the ConfigMap (and the optional Secret) in Kubernetes
 LLM_BASE_URL = os.getenv("LLM_BASE_URL", "http://localhost:8080/v1")
 LLM_MODEL = os.getenv("LLM_MODEL", "qwen2.5-1.5b-instruct")
 LLM_API_KEY = os.getenv("LLM_API_KEY", "")
@@ -29,7 +29,7 @@ BACKEND = urlparse(LLM_BASE_URL).hostname
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # One HTTP client for the whole app (reuses connections to the backend)
+    # one HTTP client for the whole app, so connections to the backend are reused
     headers = {"Authorization": f"Bearer {LLM_API_KEY}"} if LLM_API_KEY else {}
     app.state.client = httpx.AsyncClient(base_url=LLM_BASE_URL, headers=headers, timeout=LLM_TIMEOUT)
     yield
@@ -55,13 +55,13 @@ class GenerateResponse(BaseModel):
 
 @app.get("/health")
 def health():
-    # Liveness: the process is up
+    # liveness probe
     return {"status": "ok"}
 
 
 @app.get("/ready")
 async def ready():
-    # Readiness: the model backend answers
+    # readiness probe: only ready when the model backend answers
     try:
         response = await app.state.client.get("/models")
         response.raise_for_status()

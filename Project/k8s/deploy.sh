@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Deploy the whole TokenWise stack in the "tokenwise" namespace, from the repo only.
-# Safe to run again: existing objects are updated, the database password is kept.
+# Deploys the whole TokenWise stack in the "tokenwise" namespace, from the repo only.
+# You can run it again: existing objects get updated and the passwords are kept.
 #
 # Usage (from anywhere):  Project/k8s/deploy.sh
 set -euo pipefail
@@ -13,7 +13,7 @@ kubectl apply -f "$K8S_DIR/namespace.yaml"
 kubectl apply -f "$K8S_DIR/serviceaccounts.yaml"
 kubectl apply -f "$K8S_DIR/rbac.yaml"
 
-# Database password: generated once, stored only in the cluster (never in Git)
+# Database password, generated the first time and kept only in the cluster
 if ! kubectl -n "$NS" get secret postgres-secret >/dev/null 2>&1; then
   kubectl -n "$NS" create secret generic postgres-secret \
     --from-literal=POSTGRES_USER=tokenwise \
@@ -22,16 +22,15 @@ if ! kubectl -n "$NS" get secret postgres-secret >/dev/null 2>&1; then
   echo "  (random password, stored only in the cluster)"
 fi
 
-# Admin key (read-only view of every team): generated once, stored only in the cluster.
-# Print it with k8s/admin-key.sh
+# Admin key, same idea. k8s/admin-key.sh prints it.
 if ! kubectl -n "$NS" get secret admin-secret >/dev/null 2>&1; then
   kubectl -n "$NS" create secret generic admin-secret \
     --from-literal=ADMIN_API_KEY="tw_admin_$(openssl rand -hex 24)"
   echo "  (random admin key, stored only in the cluster)"
 fi
 
-# Table definitions: built from database/*.sql, so the SQL files stay the only source.
-# PostgreSQL runs them in alphabetical order on its first start (empty volume only).
+# Tables come straight from database/*.sql. PostgreSQL runs them in alphabetical
+# order, and only on its very first start (empty volume).
 kubectl -n "$NS" create configmap postgres-init --from-file="$DB_DIR" \
   --dry-run=client -o yaml | kubectl apply -f -
 

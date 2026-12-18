@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Shows what the read-only "developer" account (rbac.yaml) may and may not do.
-# Uses impersonation (--as): the API server answers exactly as it would for that account.
+# Shows what the read-only "developer" account from rbac.yaml can and cannot do.
+# It uses --as, so the API server answers as if that account was asking.
 #
 # Usage:  Project/k8s/rbac-check.sh
 set -uo pipefail
@@ -38,5 +38,5 @@ kubectl delete deployment gateway -n $NS --as="$DEV" --dry-run=server 2>&1 | hea
 echo "\$ kubectl get secret postgres-secret -n $NS"
 kubectl get secret postgres-secret -n $NS --as="$DEV" 2>&1 | head -1
 
-# Fails only if a permission is not the expected one (the Forbidden errors above are wanted)
+# non-zero only if a permission is wrong (the Forbidden errors above are expected)
 exit $FAILED

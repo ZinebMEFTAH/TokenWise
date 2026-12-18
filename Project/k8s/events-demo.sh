@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Event-driven part, live: stops the usage-service, asks questions through the Istio
-# entry point, shows the events waiting in the Redis list, restarts the consumer and
-# shows it catching up.
+# Demo of the event-driven part. Stops the usage-service, asks a few questions through
+# the Istio entry point, shows the events piling up in Redis, then restarts the
+# consumer and shows it catching up.
 #
 # Usage:  TOKENWISE_KEY=tw_... Project/k8s/events-demo.sh
 #         (with kubectl -n istio-system port-forward deployment/istio-ingressgateway 31380:8080)

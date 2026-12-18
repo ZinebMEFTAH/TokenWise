@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Shows that the NetworkPolicies (networkpolicies.yaml) are enforced: a throw-away pod
-# tries to open a TCP connection to PostgreSQL and Redis, the real gateway does the same.
-# Remove the policies (kubectl delete -f networkpolicies.yaml) and the intruder gets through.
+# Checks that networkpolicies.yaml is enforced. A throw-away pod and the real gateway
+# both try to open a TCP connection to PostgreSQL and Redis; only the gateway should get
+# in. Delete the policies and run it again to see the intruder get through.
 #
 # Usage:  Project/k8s/networkpolicy-check.sh
 set -uo pipefail

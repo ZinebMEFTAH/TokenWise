@@ -14,8 +14,8 @@ spec:
         app: gateway
     spec:
       serviceAccountName: gateway
-      # Kubernetes would otherwise inject variables such as REDIS_PORT=tcp://<ip>:6379
-      # (one set per Service in the namespace), overriding our own REDIS_PORT
+      # Otherwise Kubernetes adds env vars for every Service in the namespace, including
+      # REDIS_PORT=tcp://<ip>:6379, which overwrites our own REDIS_PORT
       enableServiceLinks: false
       containers:
         - name: gateway

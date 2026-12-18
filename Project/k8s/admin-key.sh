@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Prints the admin key (read-only view of every team in the frontend / GET /admin/usage).
-# Needs the right to read Secrets in the tokenwise namespace: the read-only "developer"
-# account of rbac.yaml cannot run it.
+# Prints the admin key (the one that shows every team in the console).
+# You need the right to read Secrets in the namespace, so the read-only "developer"
+# account from rbac.yaml cannot use it.
 #
 # Usage:  Project/k8s/admin-key.sh
 set -euo pipefail

@@ -53,7 +53,7 @@ USAGE_SERVICE_URL = os.getenv(
     "http://usage-service"
 )
 
-# From the admin-secret Secret. Empty disables admin access.
+# Comes from the admin-secret Secret. If it is empty, nobody is admin.
 ADMIN_API_KEY = os.getenv("ADMIN_API_KEY", "")
 
 
@@ -117,8 +117,7 @@ def authenticate_team(api_key: str):
 
 def estimate_prompt_tokens(question: str):
 
-    # Conservative estimate: approximately one token per character.
-    # Includes the system prompt sent to the inference service.
+    # Over-estimate on purpose: about one token per character, system prompt included
     return len(SYSTEM_PROMPT) + len(question)
 
 
@@ -266,8 +265,8 @@ def publish_event(
 
     except Exception as error:
 
-        # Statistics must never break an answer (nor trigger the
-        # credit release below): log the problem and go on.
+        # If Redis is down we only log it. The user still gets the answer, and an
+        # exception here would also end up in the credit release below.
         log.warning("Usage event not published: %s", error)
 
 
@@ -315,8 +314,8 @@ def is_admin(api_key: str):
     if not ADMIN_API_KEY:
         return False
 
-    # Constant-time comparison: the response time does not reveal
-    # how many characters of a guessed key are right
+    # compare_digest takes the same time whatever the input, so timing the
+    # response does not tell how much of a guessed key was right
     return hmac.compare_digest(
         api_key.encode(),
         ADMIN_API_KEY.encode()
@@ -357,7 +356,7 @@ def fetch_usage(path: str):
 @app.get("/me")
 def me(x_api_key: str = Header(...)):
 
-    # Tells the frontend which page to show after login
+    # The console calls this after login to pick the team page or the admin page
 
     if is_admin(x_api_key):
         return {"role": "admin"}
@@ -379,7 +378,7 @@ def team_usage(
     days: int = Query(default=7, ge=1, le=90)
 ):
 
-    # A team only ever sees its own usage
+    # a team can only see its own numbers
 
     team = authenticate_team(x_api_key)
 
@@ -398,8 +397,8 @@ def admin_usage(
 
     require_admin(x_api_key)
 
-    # Team names and quotas come from this service's database,
-    # the counters from the usage-service (it only knows team ids)
+    # Names and quotas come from our teams table, the counters from the
+    # usage-service (it only stores team ids)
 
     with get_db_connection() as conn:
 
@@ -491,8 +490,6 @@ def call_cache_service(method: str, path: str):
 @app.get("/admin/pending")
 def pending_answers(x_api_key: str = Header(...)):
 
-    # Generated answers waiting for an admin before being served from the cache
-
     require_admin(x_api_key)
 
     return call_cache_service("GET", "/cache/pending")
@@ -569,8 +566,8 @@ def get_answer(
             "credits_charged": 0
         }
 
-    # Cache miss: reserve the worst-case cost before calling the model,
-    # then charge the real number of tokens once the answer is known
+    # Cache miss: we reserve the worst-case cost before calling the model and
+    # charge the real token count once we have the answer
 
     estimated_prompt_tokens = estimate_prompt_tokens(
         request.question
@@ -636,7 +633,7 @@ def get_answer(
 
         except httpx.HTTPError:
 
-            # The answer can still be returned even if caching fails.
+            # if caching fails the user still gets the answer
             pass
 
         latency_ms = int(

@@ -41,7 +41,7 @@
 
 * { box-sizing: border-box; }
 
-/* The views set their own display (grid…), which would override the hidden attribute */
+/* the views use display: grid/flex, which would otherwise beat the hidden attribute */
 [hidden] { display: none !important; }
 
 body {

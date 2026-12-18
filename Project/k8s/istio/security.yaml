@@ -1,17 +1,17 @@
-# Zero trust inside the tokenwise namespace.
+# Security between the services of the tokenwise namespace.
 #
-# 1. PeerAuthentication STRICT: every service only accepts mutual-TLS traffic from
-#    another Istio proxy. A pod outside the mesh (no sidecar) cannot talk to them.
-# 2. AuthorizationPolicies: each service only accepts the callers it needs, identified
-#    by their ServiceAccount (carried in the mTLS certificate, so it cannot be faked):
+# 1. PeerAuthentication STRICT: services only accept mutual TLS from another Istio
+#    proxy, so a pod outside the mesh (no sidecar) cannot reach them.
+# 2. AuthorizationPolicies: each service only accepts the callers it needs. Callers
+#    are identified by their ServiceAccount, which is in the mTLS certificate:
 #
 #      istio-ingressgateway ──► gateway ──► cache-service
 #                                  ├──────► inference-service ──► llama-server
 #                                  └──────► redis ◄── usage-service
 #
-#    Any other caller gets "403 RBAC: access denied".
+#    Anyone else gets "403 RBAC: access denied".
 #
-# PostgreSQL has no sidecar, so Istio cannot protect it: that is the NetworkPolicies' job.
+# PostgreSQL has no sidecar, so Istio can't protect it. networkpolicies.yaml does.
 apiVersion: security.istio.io/v1
 kind: PeerAuthentication
 metadata:
@@ -81,7 +81,7 @@ spec:
         - source:
             principals: ["cluster.local/ns/tokenwise/sa/inference-service"]
 ---
-# Redis (TCP): the gateway pushes events, the usage-service pops them. Nobody else.
+# Redis: the gateway pushes events and the usage-service pops them
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
 metadata:
@@ -99,7 +99,7 @@ spec:
               - cluster.local/ns/tokenwise/sa/gateway
               - cluster.local/ns/tokenwise/sa/usage-service
 ---
-# usage-service API: internal, read by the gateway for /usage and /admin/usage.
+# usage-service API, only called by the gateway (/usage and /admin/usage)
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
 metadata:

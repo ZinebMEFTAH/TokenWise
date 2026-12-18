@@ -1,10 +1,9 @@
-# Kubernetes RBAC: who may drive the cluster with kubectl (the AuthorizationPolicies in
-# istio/security.yaml are a different thing: which service may call which service).
+# Kubernetes RBAC decides who can do what with kubectl. (istio/security.yaml is about
+# something else: which service can call which service.)
 #
-# A "developer" account that can look at everything in the tokenwise namespace
-# (pods, logs, deployments, Istio config) to debug, but cannot change anything, read
-# Secrets, or open a shell in a pod (pods/exec would expose the environment variables,
-# database password included).
+# The "developer" account can look at everything in the namespace to debug: pods, logs,
+# deployments, Istio config. It cannot change anything, read Secrets, or exec into a pod,
+# since exec would show the environment variables and so the database password.
 #
 # Check it:  Project/k8s/rbac-check.sh
 apiVersion: v1
