@@ -123,7 +123,7 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 - [x] RBAC part 1: one ServiceAccount per service, `automountServiceAccountToken: false` (no Kubernetes API access from the pods)
 - [x] RBAC part 2: read-only `developer` Role + RoleBinding (`k8s/rbac.yaml`): can see pods/logs/deployments/Istio config; cannot delete, patch, read Secrets, exec, or leave the namespace. `k8s/rbac-check.sh`: 12/12 `kubectl auth can-i` checks + real Forbidden errors
 - [ ] Screenshot of `rbac-check.sh` output for the report
-- [ ] NetworkPolicies: only gateway + cache reach the DB (minikube `--cni=calico`)
+- [x] NetworkPolicies (`k8s/networkpolicies.yaml`): PostgreSQL only from gateway, cache-service, usage-service; Redis only from gateway, usage-service. Enforced by minikube's kindnet (no Calico needed). `networkpolicy-check.sh`: intruder pod blocked, gateway open; proof: without the policies the intruder gets through
 - [ ] Secrets only in K8s Secrets; non-root slim images
 - [ ] `DestinationRule` circuit breaker (outlierDetection) in front of inference-service
 - [ ] API mode: Istio outbound `REGISTRY_ONLY` + `ServiceEntry` for the API provider only
@@ -217,3 +217,4 @@ Decided 14/12: plain HTML + JavaScript served by nginx, behind the Istio entry p
 | 2026-12-18 | **Deadline moved to 04/01/2027.** Doing now: multilingual embeddings, answer validation, gateway/cache tests, test-team cleanup. |
 | 2026-12-18 | Done: multilingual embeddings (fastembed, model in the image, threshold 0.80 measured), answer validation (pending → admin approves/rejects, console section), tests for gateway (11) and cache-service (7), probes/resources, pinned deps. Database cleaned: only `therence-demo` kept, cache emptied (old embeddings not comparable). Tested in the cluster with `:test` images; after the push, set gateway and cache-service back to `:latest` + Always. Next: push, frontend in K8s, NetworkPolicy, screenshots, report (deadline 04/01). |
 | 2026-12-18 | Frontend deployed in the cluster behind Istio (`/` → console, `/tokenwise/` → gateway). Pitfalls: a `.dockerignore` listing `Dockerfile` broke `minikube image build`, which still exits 0 on failure. CI green for the multilingual cache + validation (gateway, cache-service back on `:latest`). Frontend still on its `:test` image until its CI runs. |
+| 2026-12-18 | NetworkPolicies for PostgreSQL and Redis, tested (with vs without policy). Recent minikube's kindnet enforces them, so the cluster did not need to be recreated with Calico. **All 18/20 security items done** (Istio entry, mTLS STRICT, AuthorizationPolicy, RBAC, NetworkPolicy). Next: GKE (20/20), screenshots, report. |

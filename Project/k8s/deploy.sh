@@ -47,6 +47,7 @@ kubectl apply -f "$K8S_DIR/frontend.yaml"
 kubectl apply -f "$K8S_DIR/istio/gateway.yaml"
 
 kubectl apply -f "$K8S_DIR/istio/security.yaml"
+kubectl apply -f "$K8S_DIR/networkpolicies.yaml"
 
 echo
 echo "Deployed. Follow the start-up with:  kubectl -n $NS get pods -w"
