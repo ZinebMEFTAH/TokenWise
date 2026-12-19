@@ -3,3 +3,5 @@ uvicorn==0.54.0
 psycopg[binary]==3.3.10
 fastembed==0.10.0
 numpy==2.5.5
+grpcio==1.86.1
+protobuf==7.37.1

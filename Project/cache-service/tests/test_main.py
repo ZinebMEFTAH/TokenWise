@@ -1,7 +1,10 @@
 """Tests for the cache-service, with the embedding model and the database replaced by fakes."""
+import grpc
 import pytest
 from fastapi.testclient import TestClient
 
+import cache_pb2
+import cache_pb2_grpc
 import main
 
 # No "with": the lifespan (model download, database check) does not run
@@ -64,3 +67,44 @@ def test_store_new_answer(monkeypatch):
     monkeypatch.setattr(main, "save_cache_entry", lambda *args: 99)
     body = client.post("/cache", json={"question": "Do you ship to Belgium?", "answer": "Yes."}).json()
     assert body["id"] == 99
+
+
+@pytest.fixture
+def stub():
+    # real gRPC server on a free port
+    server = main.create_grpc_server()
+    port = server.add_insecure_port("localhost:0")
+    server.start()
+    with grpc.insecure_channel(f"localhost:{port}") as channel:
+        yield cache_pb2_grpc.CacheStub(channel)
+    server.stop(0)
+
+
+def test_grpc_lookup_hit(stub, monkeypatch):
+    monkeypatch.setattr(main, "search_cache", lambda embedding, validated_only=True: entry(0.93))
+    reply = stub.Lookup(cache_pb2.LookupRequest(question="I forgot my password"), timeout=5)
+    assert reply.cache_hit
+    assert reply.answer == "Click on 'Forgot password'."
+    assert reply.cache_entry_id == 7
+
+
+def test_grpc_lookup_miss_on_empty_cache(stub, monkeypatch):
+    monkeypatch.setattr(main, "search_cache", lambda embedding, validated_only=True: None)
+    reply = stub.Lookup(cache_pb2.LookupRequest(question="hi"), timeout=5)
+    assert not reply.cache_hit
+
+
+def test_grpc_store(stub, monkeypatch):
+    monkeypatch.setattr(main, "search_cache", lambda embedding, validated_only=True: None)
+    monkeypatch.setattr(main, "save_cache_entry", lambda *args: 99)
+    reply = stub.Store(cache_pb2.StoreRequest(question="Do you ship to Belgium?", answer="Yes."), timeout=5)
+    assert reply.id == 99
+
+
+def test_grpc_error_when_the_database_is_down(stub, monkeypatch):
+    def broken(embedding, validated_only=True):
+        raise main.psycopg.OperationalError("database is down")
+    monkeypatch.setattr(main, "search_cache", broken)
+    with pytest.raises(grpc.RpcError) as error:
+        stub.Lookup(cache_pb2.LookupRequest(question="hi"), timeout=5)
+    assert error.value.code() == grpc.StatusCode.INTERNAL

@@ -11,7 +11,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Download the embedding model at build time, not at every pod start
 RUN python -c "from fastembed import TextEmbedding; TextEmbedding('sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2', cache_dir='/models')"
 
-COPY main.py .
+COPY main.py cache_pb2.py cache_pb2_grpc.py ./
 
 RUN useradd --create-home appuser && chown -R appuser /models
 USER appuser

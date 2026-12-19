@@ -1,9 +1,14 @@
 import logging
 import os
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 
+import grpc
 import numpy as np
 import psycopg
+
+import cache_pb2
+import cache_pb2_grpc
 
 from fastapi import FastAPI, HTTPException
 from fastembed import TextEmbedding
@@ -24,6 +29,8 @@ MODEL_DIR = os.getenv("MODEL_DIR", "/models")
 SIMILARITY_THRESHOLD = float(
     os.getenv("CACHE_SIMILARITY_THRESHOLD", "0.80")
 )
+
+GRPC_PORT = os.getenv("GRPC_PORT", "50051")
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("cache-service")
@@ -69,7 +76,14 @@ async def lifespan(app: FastAPI):
 
     add_validation_column()
 
+    grpc_server = create_grpc_server()
+    grpc_server.add_insecure_port(f"0.0.0.0:{GRPC_PORT}")
+    grpc_server.start()
+    log.info("gRPC server started on port %s", GRPC_PORT)
+
     yield
+
+    grpc_server.stop(5)
 
 
 app = FastAPI(
@@ -278,6 +292,49 @@ def store_cache(request: CacheEntryRequest):
             status_code=500,
             detail="Failed to store cache entry"
         )
+
+
+class CacheGrpc(cache_pb2_grpc.CacheServicer):
+
+    # Same work as the REST endpoints above, called by the gateway
+
+    def Lookup(self, request, context):
+
+        try:
+
+            result = lookup_cache(
+                QuestionRequest(question=request.question)
+            )
+
+        except HTTPException as error:
+            context.abort(grpc.StatusCode.INTERNAL, error.detail)
+
+        return cache_pb2.LookupReply(**result)
+
+    def Store(self, request, context):
+
+        try:
+
+            result = store_cache(
+                CacheEntryRequest(
+                    question=request.question,
+                    answer=request.answer
+                )
+            )
+
+        except HTTPException as error:
+            context.abort(grpc.StatusCode.INTERNAL, error.detail)
+
+        return cache_pb2.StoreReply(id=result["id"])
+
+
+def create_grpc_server():
+
+    server = grpc.server(ThreadPoolExecutor(max_workers=10))
+
+    cache_pb2_grpc.add_CacheServicer_to_server(CacheGrpc(), server)
+
+    return server
 
 
 @app.get("/cache/pending")
