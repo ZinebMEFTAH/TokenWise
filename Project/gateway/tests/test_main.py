@@ -95,3 +95,13 @@ def test_cache_miss_without_credits_never_calls_the_model(monkeypatch):
 
     assert response.status_code == 402
     assert all("/generate" not in url for url in called)
+
+
+def test_database_down_returns_503(monkeypatch):
+    def broken(**kw):
+        raise main.psycopg.OperationalError("database is down")
+    monkeypatch.setattr(main.psycopg, "connect", broken)
+
+    response = client.get("/admin/usage", headers={"X-API-Key": ADMIN})
+
+    assert response.status_code == 503
