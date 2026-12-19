@@ -62,7 +62,7 @@ metadata:
   name: inference-service
   namespace: tokenwise
 spec:
-  type: NodePort
+  type: ClusterIP
   selector:
     app: inference-service
   ports:
