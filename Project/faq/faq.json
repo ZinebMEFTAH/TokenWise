@@ -1,0 +1,22 @@
+[
+  {"question": "How do I reset my password?", "answer": "Click on 'Forgot password' on the login page and enter your email address. You will receive a link to choose a new password."},
+  {"question": "How can I change my email address?", "answer": "Go to My account > Personal details, enter your new email address and confirm it with the link we send you."},
+  {"question": "How do I delete my account?", "answer": "Go to My account > Privacy and click on 'Delete my account'. Your data is removed within 30 days."},
+  {"question": "Where is my order?", "answer": "Open My orders and click on 'Track'. The tracking number is also in the email we sent when the parcel left our warehouse."},
+  {"question": "How long does delivery take?", "answer": "Standard delivery takes 3 to 5 working days, express delivery takes 1 working day."},
+  {"question": "How much does shipping cost?", "answer": "Standard delivery costs 4.90 euros and is free from 50 euros of purchase. Express delivery costs 9.90 euros."},
+  {"question": "Do you ship to other countries?", "answer": "Yes, we deliver to all the countries of the European Union and to Switzerland."},
+  {"question": "Can I change the delivery address of my order?", "answer": "Yes, as long as the order has not been shipped. Open My orders, choose the order and click on 'Change address'."},
+  {"question": "How do I cancel my order?", "answer": "Open My orders and click on 'Cancel'. If the order has already been shipped, you can refuse the parcel or return it."},
+  {"question": "What should I do if my product arrives damaged?", "answer": "Send us a photo of the product and of the parcel within 48 hours from My orders > Report a problem. We will send a replacement or refund you."},
+  {"question": "I received the wrong item, what can I do?", "answer": "Open My orders > Report a problem and choose 'Wrong item'. We send you the right one and a free return label."},
+  {"question": "How do I return a product?", "answer": "You have 30 days to return a product. Open My orders, click on 'Return' and print the label."},
+  {"question": "When will I get my refund?", "answer": "The refund is made within 5 working days after we receive the returned product, on the card used to pay."},
+  {"question": "Which payment methods do you accept?", "answer": "We accept Visa, Mastercard, PayPal and Apple Pay."},
+  {"question": "Why was my payment refused?", "answer": "Check the card number, the expiry date and your card limit. If it still does not work, contact your bank or try another payment method."},
+  {"question": "Can I pay in several instalments?", "answer": "Yes, you can pay in 3 instalments without fees from 100 euros of purchase."},
+  {"question": "How do I get an invoice?", "answer": "Open My orders, choose the order and click on 'Download the invoice'."},
+  {"question": "How do I use a promo code?", "answer": "Enter the code in the 'Promo code' field of your basket, before the payment. Only one code can be used per order."},
+  {"question": "What does the warranty cover?", "answer": "All our products have a 2-year warranty that covers manufacturing defects, but not breakage or normal wear."},
+  {"question": "How can I contact customer service?", "answer": "By chat or by phone at 01 23 45 67 89, Monday to Friday from 9 am to 6 pm."}
+]
