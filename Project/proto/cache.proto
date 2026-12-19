@@ -1,0 +1,30 @@
+syntax = "proto3";
+
+package tokenwise;
+
+// Contract between the gateway (client) and the cache-service (server).
+// After a change, run generate.sh
+service Cache {
+  rpc Lookup (LookupRequest) returns (LookupReply);
+  rpc Store (StoreRequest) returns (StoreReply);
+}
+
+message LookupRequest {
+  string question = 1;
+}
+
+message LookupReply {
+  bool cache_hit = 1;
+  string answer = 2;
+  int64 cache_entry_id = 3;
+  double similarity = 4;
+}
+
+message StoreRequest {
+  string question = 1;
+  string answer = 2;
+}
+
+message StoreReply {
+  int64 id = 1;
+}
