@@ -7,9 +7,13 @@ import logging
 import math
 from datetime import datetime, timezone
 
+import grpc
 import httpx
 import psycopg
 import redis
+
+import cache_pb2
+import cache_pb2_grpc
 
 from fastapi import FastAPI, HTTPException, Header, Query
 from pydantic import BaseModel, Field
@@ -18,6 +22,16 @@ from pydantic import BaseModel, Field
 CACHE_SERVICE_URL = os.getenv(
     "CACHE_SERVICE_URL",
     "http://cache-service"
+)
+
+# Lookup and store go through gRPC, the admin endpoints still use REST
+CACHE_GRPC_URL = os.getenv(
+    "CACHE_GRPC_URL",
+    "cache-service:50051"
+)
+
+cache_stub = cache_pb2_grpc.CacheStub(
+    grpc.insecure_channel(CACHE_GRPC_URL)
 )
 
 INFERENCE_SERVICE_URL = os.getenv(
@@ -534,24 +548,19 @@ def get_answer(
 
     try:
 
-        cache_response = httpx.post(
-            f"{CACHE_SERVICE_URL}/cache/lookup",
-            json={"question": request.question},
-            timeout=60.0
+        cache_data = cache_stub.Lookup(
+            cache_pb2.LookupRequest(question=request.question),
+            timeout=60
         )
 
-        cache_response.raise_for_status()
-
-        cache_data = cache_response.json()
-
-    except httpx.HTTPError:
+    except grpc.RpcError:
 
         raise HTTPException(
             status_code=502,
             detail="Cache service is unavailable"
         )
 
-    if cache_data["cache_hit"]:
+    if cache_data.cache_hit:
 
         latency_ms = int(
             (time.perf_counter() - start_time) * 1000
@@ -559,7 +568,7 @@ def get_answer(
 
         record_usage(
             team_id=team_id,
-            cache_entry_id=cache_data["cache_entry_id"],
+            cache_entry_id=cache_data.cache_entry_id,
             cache_hit=True,
             prompt_tokens=0,
             completion_tokens=0,
@@ -569,9 +578,9 @@ def get_answer(
         publish_event(team_id, True, 0, 0, 0, latency_ms)
 
         return {
-            "answer": cache_data["answer"],
+            "answer": cache_data.answer,
             "cache_hit": True,
-            "similarity": cache_data["similarity"],
+            "similarity": cache_data.similarity,
             "credits_charged": 0
         }
 
@@ -627,20 +636,17 @@ def get_answer(
 
         try:
 
-            store_response = httpx.post(
-                f"{CACHE_SERVICE_URL}/cache",
-                json={
-                    "question": request.question,
-                    "answer": answer
-                },
-                timeout=60.0
+            store_reply = cache_stub.Store(
+                cache_pb2.StoreRequest(
+                    question=request.question,
+                    answer=answer
+                ),
+                timeout=60
             )
 
-            store_response.raise_for_status()
+            cache_entry_id = store_reply.id
 
-            cache_entry_id = store_response.json()["id"]
-
-        except httpx.HTTPError:
+        except grpc.RpcError:
 
             # if caching fails the user still gets the answer
             pass

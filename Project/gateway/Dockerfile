@@ -9,7 +9,7 @@ COPY requirements.txt .
 
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY main.py .
+COPY main.py cache_pb2.py cache_pb2_grpc.py ./
 
 RUN useradd --create-home appuser
 

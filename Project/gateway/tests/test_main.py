@@ -1,9 +1,10 @@
 """Tests for the gateway, with the database, Redis and the other services replaced by fakes."""
-import httpx
+import grpc
 import pytest
 import redis
 from fastapi.testclient import TestClient
 
+import cache_pb2
 import main
 
 client = TestClient(main.app)
@@ -67,9 +68,8 @@ def test_publishing_an_event_never_raises(monkeypatch):
 
 def test_cache_hit_is_free_and_published(monkeypatch):
     published = []
-    monkeypatch.setattr(main.httpx, "post", lambda url, **kw: httpx.Response(
-        200, json={"cache_hit": True, "answer": "Click on 'Forgot password'.", "cache_entry_id": 7, "similarity": 0.91},
-        request=httpx.Request("POST", url)))
+    monkeypatch.setattr(main.cache_stub, "Lookup", lambda request, timeout: cache_pb2.LookupReply(
+        cache_hit=True, answer="Click on 'Forgot password'.", cache_entry_id=7, similarity=0.91))
     monkeypatch.setattr(main, "record_usage", lambda **kw: 0)
     monkeypatch.setattr(main, "publish_event", lambda *args: published.append(args))
 
@@ -82,19 +82,24 @@ def test_cache_hit_is_free_and_published(monkeypatch):
 
 def test_cache_miss_without_credits_never_calls_the_model(monkeypatch):
     called = []
-
-    def fake_post(url, **kw):
-        called.append(url)
-        return httpx.Response(200, json={"cache_hit": False, "answer": None, "cache_entry_id": None, "similarity": 0.2},
-                              request=httpx.Request("POST", url))
-
-    monkeypatch.setattr(main.httpx, "post", fake_post)
+    monkeypatch.setattr(main.cache_stub, "Lookup", lambda request, timeout: cache_pb2.LookupReply(cache_hit=False, similarity=0.2))
+    monkeypatch.setattr(main.httpx, "post", lambda url, **kw: called.append(url))
     monkeypatch.setattr(main, "reserve_credits", lambda team_id, amount: False)
 
     response = client.post("/answer", headers={"X-API-Key": "tw_team"}, json={"question": "Do you ship to Belgium?"})
 
     assert response.status_code == 402
-    assert all("/generate" not in url for url in called)
+    assert called == []
+
+
+def test_cache_service_down_returns_502(monkeypatch):
+    def broken(request, timeout):
+        raise grpc.RpcError()
+    monkeypatch.setattr(main.cache_stub, "Lookup", broken)
+
+    response = client.post("/answer", headers={"X-API-Key": "tw_team"}, json={"question": "hi"})
+
+    assert response.status_code == 502
 
 
 def test_database_down_returns_503(monkeypatch):
