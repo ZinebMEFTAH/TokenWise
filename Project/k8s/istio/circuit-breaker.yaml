@@ -1,0 +1,16 @@
+# Circuit breaker in front of the inference-service (2 replicas). A pod that returns
+# 3 errors (5xx) in a row gets no more traffic for 30 s, the other one takes over.
+# At most half of the pods can be removed, so there is always one left.
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: inference-service
+  namespace: tokenwise
+spec:
+  host: inference-service.tokenwise.svc.cluster.local
+  trafficPolicy:
+    outlierDetection:
+      consecutive5xxErrors: 3
+      interval: 10s
+      baseEjectionTime: 30s
+      maxEjectionPercent: 50

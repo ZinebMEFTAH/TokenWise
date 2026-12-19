@@ -46,6 +46,7 @@ kubectl apply -f "$K8S_DIR/frontend.yaml"
 "$K8S_DIR/https-cert.sh"
 kubectl apply -f "$K8S_DIR/istio/gateway.yaml"
 
+kubectl apply -f "$K8S_DIR/istio/circuit-breaker.yaml"
 kubectl apply -f "$K8S_DIR/istio/security.yaml"
 kubectl apply -f "$K8S_DIR/networkpolicies.yaml"
 
