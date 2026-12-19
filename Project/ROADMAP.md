@@ -83,7 +83,7 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 - [x] cache-service: multilingual model `paraphrase-multilingual-MiniLM-L12-v2` with fastembed (ONNX, no PyTorch), same 384 dims; threshold 0.80 checked on 16 pairs (6/8 paraphrases hit, French ↔ English included, 0/8 wrong) — see cache-service/README
 - [x] PostgreSQL + pgvector tables (Zineb): `teams` (hashed API key, daily quota, reserved tokens), `cache_entries` (question, answer, vector 384), `usage_logs`
 - [x] `cache_entries.validated` (in the SQL + added by the cache-service at start-up on existing databases)
-- [ ] Cache warm-up script: load the FAQ (question/answer pairs) into the cache
+- [x] Cache warm-up: `k8s/warm-cache.sh` loads the 20 answers of `faq/faq.json`, already validated. A similar generated answer still waiting for the admin is never approved by the script
 - [ ] `docker-compose.yml` for local dev (all services + db)
 - [x] K8s: Deployment + Service for gateway and cache-service; PostgreSQL StatefulSet + volumeClaimTemplate + Secret + init-SQL ConfigMap (Zineb)
 - [x] Reproducible database setup: `k8s/deploy.sh` creates `postgres-secret` (random password, never in Git) and the `postgres-init` ConfigMap from `database/*.sql`; `k8s/create-team.sh` creates a team + API key (hash only stored). Tested on Therence's minikube: 3 tables + pgvector created, key accepted by the gateway's hash, SQL-injection-safe
@@ -226,3 +226,4 @@ Decided 14/12: plain HTML + JavaScript served by nginx, behind the Istio entry p
 | 2026-12-19 | HTTPS added on the Istio entry point and tested on Zineb's minikube. Next: Trivy scan in the CI. |
 | 2026-12-19 | Trivy added to the CI, the 5 images pass. First scan: 39 high/critical flaws with a fix (5 critical) in the frontend image, all from `nginx-unprivileged`, not updated since October. Switched to the official `nginx:stable-alpine`, still non-root on 8080: 0 critical left. Next: gRPC between gateway and cache-service. |
 | 2026-12-19 | gRPC between the gateway and the cache-service, tested on Zineb's minikube: store, approve, then hit with another wording; another service calling the gRPC port gets `RBAC: access denied`. To update a cluster: `kubectl apply -f k8s/cache-service.yaml` (new port 50051), then restart cache-service and gateway together, the new gateway does not work with the old cache-service. Next: cache warm-up with a FAQ. |
+| 2026-12-19 | Cache warm-up with a 20-question FAQ, tested on Zineb's minikube. With 20 reworded questions (10 English, 10 French) and the threshold at 0.80: 9 right answers from the cache, 11 misses, 0 wrong answer; 10 unrelated questions: 0 false hit (highest similarity 0.56). Next: choose the threshold on a bigger dataset, 0.80 looks too strict. |

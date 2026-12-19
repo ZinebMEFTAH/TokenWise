@@ -14,6 +14,7 @@ Binôme: Zineb Meftah, Therence Thai. M1 MLSD, Programmation distribuée (Benoî
 | `frontend/` | Web console (HTML/JS, nginx): team chat with cache/model badges, own usage; admin view of every team and answers to validate |
 | `usage-service/` | Event consumer: pops `question.answered` events from Redis, keeps per-team daily usage, `GET /teams/{id}/usage` |
 | `proto/` | gRPC contract between the gateway and the cache-service |
+| `faq/` | Support FAQ (20 questions and answers) used to fill the cache at the start |
 | `database/` | PostgreSQL tables (`teams`, `cache_entries`, `usage_logs`), loaded on first start |
 | `k8s/` | Kubernetes manifests + `deploy.sh` / `create-team.sh` ([how to deploy](k8s/README.md)) |
 | `models/` | GGUF model files, downloaded locally, not committed |
