@@ -41,6 +41,9 @@ spec:
               cpu: 500m
               memory: 256Mi
           env:
+            # Istio serves the gateway under /tokenwise, Swagger (/docs) needs to know it
+            - name: UVICORN_ROOT_PATH
+              value: "/tokenwise"
             - name: REDIS_HOST
               value: "redis"
             - name: REDIS_PORT
