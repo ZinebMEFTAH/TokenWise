@@ -1,9 +1,11 @@
 # Entry point of the cluster, same pattern as the servicemesh example from the course.
-# The ingress gateway takes HTTP on port 80; /tokenwise/... goes to our gateway service
+# The ingress gateway takes HTTP on port 80 and HTTPS on port 443 (certificate created
+# by https-cert.sh); /tokenwise/... goes to our gateway service
 # and everything else to the web console. No other service is reachable from outside.
 #
 # Try it:  kubectl -n istio-system port-forward deployment/istio-ingressgateway 31380:8080
 #          curl localhost:31380/tokenwise/health
+# HTTPS:   same command with 31443:8443, then curl -k https://localhost:31443/tokenwise/health
 apiVersion: networking.istio.io/v1
 kind: Gateway
 metadata:
@@ -17,6 +19,15 @@ spec:
         number: 80
         name: http
         protocol: HTTP
+      hosts:
+        - "*"
+    - port:
+        number: 443
+        name: https
+        protocol: HTTPS
+      tls:
+        mode: SIMPLE
+        credentialName: tokenwise-tls
       hosts:
         - "*"
 ---
