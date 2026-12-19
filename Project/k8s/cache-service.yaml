@@ -19,6 +19,7 @@ spec:
           image: zineb36/tokenwise-cache-service:latest
           ports:
             - containerPort: 8001
+            - containerPort: 50051
           env:
             - name: DB_HOST
               value: "postgres"
@@ -72,4 +73,8 @@ spec:
     - name: http
       port: 80
       targetPort: 8001
+    # Istio reads the protocol from the port name
+    - name: grpc
+      port: 50051
+      targetPort: 50051
   type: ClusterIP
