@@ -70,14 +70,23 @@ class AnswerRequest(BaseModel):
 
 def get_db_connection():
 
-    return psycopg.connect(
-        host=os.getenv("DB_HOST"),
-        port=os.getenv("DB_PORT", "5432"),
-        dbname=os.getenv("DB_NAME"),
-        user=os.getenv("DB_USER"),
-        password=os.getenv("DB_PASSWORD"),
-        connect_timeout=5
-    )
+    try:
+
+        return psycopg.connect(
+            host=os.getenv("DB_HOST"),
+            port=os.getenv("DB_PORT", "5432"),
+            dbname=os.getenv("DB_NAME"),
+            user=os.getenv("DB_USER"),
+            password=os.getenv("DB_PASSWORD"),
+            connect_timeout=5
+        )
+
+    except psycopg.OperationalError:
+
+        raise HTTPException(
+            status_code=503,
+            detail="Database is unavailable"
+        )
 
 
 def authenticate_team(api_key: str):
