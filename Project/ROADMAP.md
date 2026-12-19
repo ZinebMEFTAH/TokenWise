@@ -121,6 +121,7 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 - [ ] Kiali screenshot with the mTLS padlocks (Display → Security)
 - [x] `AuthorizationPolicy` per service, by ServiceAccount identity: ingress → gateway → cache / inference → llama only; everything else 403 (`k8s/security-check.sh`: 9/9 checks OK)
 - [ ] Screenshot of `security-check.sh` output for the report
+- [x] HTTPS on the Istio entry point: self-signed certificate created by `k8s/https-cert.sh` (Secret `tokenwise-tls`), port 443. Tested: console and admin login over TLS 1.3. HTTP is still open on port 80
 - [x] RBAC part 1: one ServiceAccount per service, `automountServiceAccountToken: false` (no Kubernetes API access from the pods)
 - [x] RBAC part 2: read-only `developer` Role + RoleBinding (`k8s/rbac.yaml`): can see pods/logs/deployments/Istio config; cannot delete, patch, read Secrets, exec, or leave the namespace. `k8s/rbac-check.sh`: 12/12 `kubectl auth can-i` checks + real Forbidden errors
 - [ ] Screenshot of `rbac-check.sh` output for the report
@@ -222,3 +223,4 @@ Decided 14/12: plain HTML + JavaScript served by nginx, behind the Istio entry p
 | 2026-12-18 | Decision: no GKE (no cloud account), focus on screenshots and the report for 04/01. |
 | 2026-12-18 | CI green for the 5 services, frontend on its CI image. `k8s/events-demo.sh` for the event-driven screenshot. Screenshot checklist in `docs/report/captures/README.md`. Next: Therence takes the screenshots, report written in LaTeX in `docs/report/`. |
 | 2026-12-19 | Gateway: 503 when the database is down + test (12 tests). CI: images built for Intel and ARM, the 5 workflows are green. New version deployed on Zineb's minikube (Istio 1.31.1, 3 GB of memory): console, admin, cache, usage-service and database OK. The llama-server is stopped there because it does not fit in memory, so the screenshots with real answers have to be made on Therence's machine. Next: HTTPS on the Istio entry point. |
+| 2026-12-19 | HTTPS added on the Istio entry point and tested on Zineb's minikube. Next: Trivy scan in the CI. |
