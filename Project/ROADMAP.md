@@ -153,7 +153,7 @@ Decided 14/12: plain HTML + JavaScript served by nginx, behind the Istio entry p
 
 ## End: bonuses (→ 20/20 and extra points)
 
-- [ ] **gRPC** gateway → cache-service, latency compared with REST
+- [x] **gRPC** gateway → cache-service (`Lookup`, `Store`), contract in `proto/cache.proto`, REST kept for the admin endpoints. Median lookup: 31 ms with gRPC, 36 ms with REST
 - [ ] **Similarity threshold** chosen on the support dataset (Banking77 / Bitext intents): cache hit correct if same intent → precision / hit-rate curve vs threshold
 - [ ] **Speculative decoding** (local mode only): llama.cpp `--model-draft` with 0.5B; tokens/s, acceptance rate, effect of k
 - [ ] Observability: Kiali, Prometheus + Grafana (cache hit rate, latency, per team), Jaeger trace
@@ -225,3 +225,4 @@ Decided 14/12: plain HTML + JavaScript served by nginx, behind the Istio entry p
 | 2026-12-19 | Gateway: 503 when the database is down + test (12 tests). CI: images built for Intel and ARM, the 5 workflows are green. New version deployed on Zineb's minikube (Istio 1.31.1, 3 GB of memory): console, admin, cache, usage-service and database OK. The llama-server is stopped there because it does not fit in memory, so the screenshots with real answers have to be made on Therence's machine. Next: HTTPS on the Istio entry point. |
 | 2026-12-19 | HTTPS added on the Istio entry point and tested on Zineb's minikube. Next: Trivy scan in the CI. |
 | 2026-12-19 | Trivy added to the CI, the 5 images pass. First scan: 39 high/critical flaws with a fix (5 critical) in the frontend image, all from `nginx-unprivileged`, not updated since October. Switched to the official `nginx:stable-alpine`, still non-root on 8080: 0 critical left. Next: gRPC between gateway and cache-service. |
+| 2026-12-19 | gRPC between the gateway and the cache-service, tested on Zineb's minikube: store, approve, then hit with another wording; another service calling the gRPC port gets `RBAC: access denied`. To update a cluster: `kubectl apply -f k8s/cache-service.yaml` (new port 50051), then restart cache-service and gateway together, the new gateway does not work with the old cache-service. Next: cache warm-up with a FAQ. |

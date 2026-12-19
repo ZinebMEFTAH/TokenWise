@@ -10,6 +10,12 @@ Semantic cache: turns a question into a 384-number embedding (multilingual model
 | POST | `/cache/{id}/approve` | Validates an answer: from now on it is served from the cache |
 | DELETE | `/cache/{id}` | Rejects (deletes) an answer |
 
+## gRPC
+
+The gateway calls `Lookup` and `Store` through gRPC (port 50051) for every question. They do the same work as `/cache/lookup` and `/cache`. The contract is in [`proto/cache.proto`](../proto/cache.proto); after changing it, `proto/generate.sh` creates the Python code again in both services. The admin endpoints stay in REST.
+
+Same lookup measured from the gateway pod through Istio (40 calls each, minikube on a Mac with 8 GB): REST 36 ms, gRPC 31 ms (median). The difference is small because most of the time goes into the embedding and the database search.
+
 Only the gateway may call this service (Istio AuthorizationPolicy); the admin endpoints are reached through the gateway's `/admin/...` with the admin key.
 
 ## Choosing the threshold

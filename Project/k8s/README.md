@@ -19,7 +19,7 @@ Everything runs in the `tokenwise` namespace. Images come from Docker Hub (`zine
 | `redis.yaml` | Redis 7.4: the event list between the gateway (LPUSH) and the usage-service (BRPOP). `appendonly` on a 1 Gi volume, so waiting events survive a restart. Only the gateway and the usage-service may connect |
 | `llama-server.yaml` | Local model backend: PVC `models` (2 Gi), init container that downloads the GGUF model once, llama.cpp with `-t 4` (= CPU limit), Service port 80 → 8080 |
 | `inference-service.yaml` | ConfigMap `inference-config` (backend URL + model), 2 replicas, liveness `/health`, readiness `/ready`, optional Secret `llm-api-key` |
-| `cache-service.yaml` | Embeddings + pgvector search, Service port 80 → 8001 |
+| `cache-service.yaml` | Embeddings + pgvector search, Service port 80 → 8001 (REST) and 50051 (gRPC, used by the gateway) |
 | `frontend.yaml` | Web console (nginx, non-root), reached through the Istio entry point at `/`; only the ingress may call it |
 | `usage-service.yaml` | Event consumer (BRPOP on the Redis list) + per-team usage API; DB credentials from the Secret; internal only (AuthorizationPolicy: gateway) |
 | `gateway.yaml` | Our gateway service (`POST /answer` with `X-API-Key`), Service port 80 → 8000 |
