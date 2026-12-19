@@ -43,6 +43,7 @@ kubectl apply -f "$K8S_DIR/gateway.yaml"
 kubectl apply -f "$K8S_DIR/usage-service.yaml"
 kubectl apply -f "$K8S_DIR/frontend.yaml"
 
+"$K8S_DIR/https-cert.sh"
 kubectl apply -f "$K8S_DIR/istio/gateway.yaml"
 
 kubectl apply -f "$K8S_DIR/istio/security.yaml"
