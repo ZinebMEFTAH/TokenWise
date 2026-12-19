@@ -109,7 +109,8 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 - [ ] Trivy scan in the CI (fail on critical)
 - [x] CI workflows for the 3 services: one reusable workflow `_service.yml` (tests if a `tests/` folder exists → build → push on main, build-only on pull requests) + `inference-service.yml`, `gateway.yml`, `cache-service.yml` triggered by changes in their folder
 - [x] Unit tests: gateway 11 (admin key, /me, admin endpoints refuse a team key, events never raise, cache hit free and published, no credits → model never called), cache-service 7 (threshold, lookup only validated, no duplicate pending)
-- [ ] gateway: return a clean 503 when PostgreSQL is down (today an unhandled exception → raw 500)
+- [x] gateway: returns a clean 503 when PostgreSQL is down (was a raw 500), with a test
+- [x] CI builds the images for Intel and ARM (`linux/amd64,linux/arm64`): before that they could not start on a Mac with an Apple chip
 - [x] cache-service: embedding model downloaded at build time, `HF_HUB_OFFLINE=1` at run time
 - [x] cache-service + gateway: `PYTHONUNBUFFERED=1` / logging, messages visible in `kubectl logs`
 - [x] Pinned versions in gateway/cache-service requirements.txt; cache-service image non-root; `.DS_Store` and the old proposal PDF duplicate removed
@@ -220,3 +221,4 @@ Decided 14/12: plain HTML + JavaScript served by nginx, behind the Istio entry p
 | 2026-12-18 | NetworkPolicies for PostgreSQL and Redis, tested (with vs without policy). Recent minikube's kindnet enforces them, so the cluster did not need to be recreated with Calico. **All 18/20 security items done** (Istio entry, mTLS STRICT, AuthorizationPolicy, RBAC, NetworkPolicy). Next: GKE (20/20), screenshots, report. |
 | 2026-12-18 | Decision: no GKE (no cloud account), focus on screenshots and the report for 04/01. |
 | 2026-12-18 | CI green for the 5 services, frontend on its CI image. `k8s/events-demo.sh` for the event-driven screenshot. Screenshot checklist in `docs/report/captures/README.md`. Next: Therence takes the screenshots, report written in LaTeX in `docs/report/`. |
+| 2026-12-19 | Gateway: 503 when the database is down + test (12 tests). CI: images built for Intel and ARM, the 5 workflows are green. New version deployed on Zineb's minikube (Istio 1.31.1, 3 GB of memory): console, admin, cache, usage-service and database OK. The llama-server is stopped there because it does not fit in memory, so the screenshots with real answers have to be made on Therence's machine. Next: HTTPS on the Istio entry point. |
