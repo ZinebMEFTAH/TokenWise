@@ -106,7 +106,7 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 - [x] Answer validation: generated answers stored as pending (no duplicate while pending), only validated ones served; admin `GET /admin/pending`, `POST /admin/answers/{id}/approve`, `DELETE /admin/answers/{id}` (through the gateway); "Réponses à valider" section in the admin console. Tested: same question before validation → miss; after approval the English version hits (0.83)
 - [x] inference-service unit tests: 7 pytest tests with a fake backend (httpx.MockTransport)
 - [x] CI green on GitHub for the 3 services (04/12, commit `c785ac7`): images `zineb36/tokenwise-<service>:sha-<commit>` + `latest` on Docker Hub (compressed: inference 53 MB, gateway 64 MB, cache-service 460 MB)
-- [ ] Trivy scan in the CI (fail on critical)
+- [x] Trivy scan in the CI, before the image is published: fails on a critical flaw that has a fix
 - [x] CI workflows for the 3 services: one reusable workflow `_service.yml` (tests if a `tests/` folder exists → build → push on main, build-only on pull requests) + `inference-service.yml`, `gateway.yml`, `cache-service.yml` triggered by changes in their folder
 - [x] Unit tests: gateway 11 (admin key, /me, admin endpoints refuse a team key, events never raise, cache hit free and published, no credits → model never called), cache-service 7 (threshold, lookup only validated, no duplicate pending)
 - [x] gateway: returns a clean 503 when PostgreSQL is down (was a raw 500), with a test
@@ -224,3 +224,4 @@ Decided 14/12: plain HTML + JavaScript served by nginx, behind the Istio entry p
 | 2026-12-18 | CI green for the 5 services, frontend on its CI image. `k8s/events-demo.sh` for the event-driven screenshot. Screenshot checklist in `docs/report/captures/README.md`. Next: Therence takes the screenshots, report written in LaTeX in `docs/report/`. |
 | 2026-12-19 | Gateway: 503 when the database is down + test (12 tests). CI: images built for Intel and ARM, the 5 workflows are green. New version deployed on Zineb's minikube (Istio 1.31.1, 3 GB of memory): console, admin, cache, usage-service and database OK. The llama-server is stopped there because it does not fit in memory, so the screenshots with real answers have to be made on Therence's machine. Next: HTTPS on the Istio entry point. |
 | 2026-12-19 | HTTPS added on the Istio entry point and tested on Zineb's minikube. Next: Trivy scan in the CI. |
+| 2026-12-19 | Trivy added to the CI, the 5 images pass. First scan: 39 high/critical flaws with a fix (5 critical) in the frontend image, all from `nginx-unprivileged`, not updated since October. Switched to the official `nginx:stable-alpine`, still non-root on 8080: 0 critical left. Next: gRPC between gateway and cache-service. |
