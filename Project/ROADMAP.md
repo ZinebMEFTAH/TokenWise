@@ -89,7 +89,7 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 - [x] Reproducible database setup: `k8s/deploy.sh` creates `postgres-secret` (random password, never in Git) and the `postgres-init` ConfigMap from `database/*.sql`; `k8s/create-team.sh` creates a team + API key (hash only stored). Tested on Therence's minikube: 3 tables + pgvector created, key accepted by the gateway's hash, SQL-injection-safe
 - [x] Images on Docker Hub instead of local-only `imagePullPolicy: Never`: manifests point to `zineb36/tokenwise-<service>:latest`, published by the CI
 - [x] Probes + resources on gateway and cache-service
-- [ ] Probes + resources on postgres
+- [x] Probes + resources on postgres
 - [x] Gateway ↔ cache ↔ inference works end to end in minikube (Zineb, 02/12: miss → generated + credits charged, same question → cache hit, 0 credits; usage rows checked) (**second service linked = 14/20**, **database = 16/20**)
 - [x] Full stack re-run on Therence's minikube from the repo only (`deploy.sh`, images from Docker Hub, 04/12): new question MISS 4.0 s / 112 credits; same question HIT 0.13 s / 0 credits; English paraphrase HIT (similarity 0.83); same question in French MISS (English-only embeddings); wrong key 401; team with 100 credits 402; usage_logs match, no reservation left over
 
@@ -99,7 +99,7 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 - [x] Istio `Gateway` (`microservice-gateway`) + `VirtualService` exposing only the gateway (`/tokenwise/`), timeout 60 s, retries only on connection failures (no double billing) → **12/20**. Tested via `port-forward deployment/istio-ingressgateway 31380:8080`: answer MISS then HIT, 401 on bad key, internal services 404 from outside
 - [x] Deleted the old Java ticketing resources in `default` (event-service, `ticketing-gateway`): `istioctl analyze` → no issues
 - [x] Prometheus + Kiali installed (Istio addons), graph of `tokenwise` shows ingress → gateway → cache / inference → llama, and postgres over TCP
-- [ ] Swagger behind the prefix: `/tokenwise/docs` needs FastAPI `root_path` in the gateway
+- [x] Swagger behind the prefix: `/tokenwise/docs` works, with `UVICORN_ROOT_PATH` in `gateway.yaml`
 - [ ] Kiali graph screenshot of the mesh (Therence: port-forward svc/kiali 20001, namespace tokenwise, Display → Security)
 - [x] API keys per team + daily token quota with reservation before generation and settlement on real tokens; 402 when credits are insufficient (Zineb)
 - [x] Usage log: team, cache hit/miss, tokens, credits, latency (Zineb)
@@ -127,7 +127,7 @@ Split: **AI part** (cache-service, embeddings, threshold eval, inference, specul
 - [ ] Screenshot of `rbac-check.sh` output for the report
 - [x] NetworkPolicies (`k8s/networkpolicies.yaml`): PostgreSQL only from gateway, cache-service, usage-service; Redis only from gateway, usage-service. Enforced by minikube's kindnet (no Calico needed). `networkpolicy-check.sh`: intruder pod blocked, gateway open; proof: without the policies the intruder gets through
 - [ ] Secrets only in K8s Secrets; non-root slim images
-- [ ] `DestinationRule` circuit breaker (outlierDetection) in front of inference-service
+- [x] `DestinationRule` circuit breaker (outlierDetection) in front of inference-service. Same rule tested on 2 small pods, one always failing: 28 errors out of 60 requests without it, 3 with it
 - [ ] API mode: Istio outbound `REGISTRY_ONLY` + `ServiceEntry` for the API provider only
 
 ## Event-driven service (asked by the teacher)
@@ -227,3 +227,4 @@ Decided 14/12: plain HTML + JavaScript served by nginx, behind the Istio entry p
 | 2026-12-19 | Trivy added to the CI, the 5 images pass. First scan: 39 high/critical flaws with a fix (5 critical) in the frontend image, all from `nginx-unprivileged`, not updated since October. Switched to the official `nginx:stable-alpine`, still non-root on 8080: 0 critical left. Next: gRPC between gateway and cache-service. |
 | 2026-12-19 | gRPC between the gateway and the cache-service, tested on Zineb's minikube: store, approve, then hit with another wording; another service calling the gRPC port gets `RBAC: access denied`. To update a cluster: `kubectl apply -f k8s/cache-service.yaml` (new port 50051), then restart cache-service and gateway together, the new gateway does not work with the old cache-service. Next: cache warm-up with a FAQ. |
 | 2026-12-19 | Cache warm-up with a 20-question FAQ, tested on Zineb's minikube. With 20 reworded questions (10 English, 10 French) and the threshold at 0.80: 9 right answers from the cache, 11 misses, 0 wrong answer; 10 unrelated questions: 0 false hit (highest similarity 0.56). Next: choose the threshold on a bigger dataset, 0.80 looks too strict. |
+| 2026-12-19 | inference-service back to ClusterIP, probes and limits on postgres, circuit breaker, Swagger on `/tokenwise/docs`. Tested on Zineb's minikube. |

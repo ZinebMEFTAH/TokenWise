@@ -25,6 +25,7 @@ Everything runs in the `tokenwise` namespace. Images come from Docker Hub (`zine
 | `usage-service.yaml` | Event consumer (BRPOP on the Redis list) + per-team usage API; DB credentials from the Secret; internal only (AuthorizationPolicy: gateway) |
 | `gateway.yaml` | Our gateway service (`POST /answer` with `X-API-Key`), Service port 80 → 8000 |
 | `istio/security.yaml` | `PeerAuthentication` STRICT (mTLS only) + one `AuthorizationPolicy` per service: ingress → gateway → cache / inference → llama; anyone else gets 403 |
+| `istio/circuit-breaker.yaml` | `DestinationRule` on the inference-service: a pod with 3 errors in a row gets no traffic for 30 s |
 | `istio/gateway.yaml` | Istio entry point: Gateway `microservice-gateway` (HTTP on port 80, HTTPS on port 443) + VirtualService: `/tokenwise/` → gateway (timeout 60 s, retries only on connection failures), `/` → web console. Nothing else is exposed |
 
 ## Deploy on minikube
@@ -54,6 +55,8 @@ kubectl -n istio-system port-forward deployment/istio-ingressgateway 31443:8443
 ```
 
 The certificate is self-signed, so the browser shows a warning: choose to continue to localhost. With curl, add `-k`. HTTP still works on port 80 (`31380:8080`) for the scripts and quick tests.
+
+The API documentation (Swagger) of the gateway is on https://localhost:31443/tokenwise/docs
 
 ## Observe the mesh (Kiali)
 
