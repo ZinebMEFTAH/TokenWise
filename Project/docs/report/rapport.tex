@@ -1,0 +1,255 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{captures/}}
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+
+% Affiche la capture si le fichier existe, sinon un cadre vide
+\newcommand{\capture}[2]{%
+  \begin{figure}[H]
+    \centering
+    \IfFileExists{captures/#1.png}%
+      {\includegraphics[width=0.92\linewidth,height=0.42\textheight,keepaspectratio]{#1.png}}%
+      {\fbox{\parbox[c][2.2cm][c]{0.85\linewidth}{\centering Capture à ajouter : \texttt{#1.png}}}}
+    \caption{#2}
+  \end{figure}}
+
+\title{TokenWise\\[0.3em]\large Une passerelle avec cache sémantique devant un modèle de langage}
+\author{Zineb Meftah et Therence Thai\\M1 MLSD, Programmation distribuée}
+\date{Janvier 2027}
+
+\begin{document}
+\maketitle
+
+\begin{center}
+Code : \url{https://github.com/ZinebMEFTAH/TokenWise}
+\end{center}
+
+\section{Le projet}
+
+Un service client reçoit souvent les mêmes questions, mais écrites de façon différente : « Où est ma commande ? », « Mon colis est où ? »... Si on envoie chaque question à un modèle de langage, on paie plusieurs fois pour la même réponse.
+
+TokenWise se place entre l'application et le modèle. Quand une question arrive, on cherche d'abord si une question proche a déjà une réponse validée. Si oui, on renvoie cette réponse sans appeler le modèle. Sinon, on appelle le modèle et on garde sa réponse pour plus tard.
+
+Le projet gère aussi plusieurs équipes : chaque équipe a sa clé d'API, un quota par jour et un suivi de sa consommation.
+
+\section{Architecture}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=2pt, align=center, minimum width=2.7cm, minimum height=0.95cm, font=\small},
+  fl/.style={-{Stealth}, thick}, lab/.style={font=\scriptsize, fill=white, inner sep=1.5pt}]
+  \node[box] (nav) {Navigateur};
+  \node[box, right=1.5cm of nav] (istio) {Istio Gateway};
+  \node[box, right=1.7cm of istio] (gw) {gateway};
+  \node[box, right=1.9cm of gw] (inf) {inference-service};
+  \node[box, above=1.1cm of istio] (front) {frontend};
+  \node[box, above=1.1cm of inf] (llama) {llama-server};
+  \node[box, below=1.2cm of gw] (cache) {cache-service};
+  \node[box, below=1.2cm of inf] (redis) {Redis};
+  \node[box, below=1.1cm of cache] (pg) {PostgreSQL\\+ pgvector};
+  \node[box, below=1.1cm of redis] (usage) {usage-service};
+  \draw[fl] (nav) -- node[lab] {HTTPS} (istio);
+  \draw[fl] (istio) -- (front);
+  \draw[fl] (istio) -- node[lab] {REST} (gw);
+  \draw[fl] (gw) -- node[lab] {REST} (inf);
+  \draw[fl] (inf) -- (llama);
+  \draw[fl] (gw) -- node[lab] {gRPC} (cache);
+  \draw[fl] (gw) -- node[lab] {événement} (redis);
+  \draw[fl] (cache) -- (pg);
+  \draw[fl] (redis) -- (usage);
+  \draw[fl] (usage) -- (pg);
+\end{tikzpicture}
+\caption{Les services de TokenWise. Pour ne pas surcharger le schéma, il manque deux liens : le gateway lit aussi PostgreSQL et interroge le usage-service.}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{lXl}
+\toprule
+Service & Rôle & Technologies \\
+\midrule
+\texttt{gateway} & Vérifie la clé d'API et le quota, interroge le cache puis le modèle, compte les crédits & FastAPI, gRPC \\
+\texttt{cache-service} & Cherche une question proche parmi les réponses validées & FastAPI, gRPC, fastembed \\
+\texttt{inference-service} & Appelle le modèle : llama.cpp en local ou une API externe & FastAPI, llama.cpp \\
+\texttt{usage-service} & Lit les événements et calcule la consommation par équipe & FastAPI, Redis \\
+\texttt{frontend} & Console web pour les équipes et l'administrateur & HTML, JavaScript, nginx \\
+Base de données & Équipes, réponses en cache, historique & PostgreSQL, pgvector \\
+\bottomrule
+\end{tabularx}
+\caption{Les composants du projet.}
+\end{table}
+
+\section{Fonctionnement}
+
+\subsection{Le parcours d'une question}
+
+\begin{enumerate}
+  \item La question arrive par Istio, avec la clé d'API de l'équipe. La base ne contient que l'empreinte SHA-256 de la clé.
+  \item Le gateway demande au cache-service s'il connaît une question proche.
+  \item Si oui, la réponse est renvoyée et l'équipe ne paie rien.
+  \item Sinon, le gateway réserve le coût maximum possible sur le quota de l'équipe. S'il n'y a pas assez de crédits, il répond par une erreur 402 et le modèle n'est pas appelé.
+  \item Le modèle répond, on compte les vrais tokens et on libère ce qui a été réservé en trop.
+\end{enumerate}
+
+\capture{05-console-team}{Une question répondue par le modèle, puis la même question répondue par le cache.}
+
+\subsection{Le cache sémantique}
+
+Chaque question est transformée en un vecteur de 384 nombres. Deux questions qui veulent dire la même chose ont des vecteurs proches. PostgreSQL, avec l'extension pgvector, cherche le vecteur le plus proche, et on réutilise la réponse si la similarité est d'au moins 0,80.
+
+Au début, nous utilisions un modèle d'embeddings qui ne marchait bien qu'en anglais. Nous l'avons remplacé par un modèle multilingue : une question en français peut maintenant retrouver une réponse enregistrée en anglais.
+
+Un modèle de langage peut se tromper, donc une réponse générée n'entre pas directement dans le cache. Elle reste en attente jusqu'à ce que l'administrateur l'accepte ou la refuse. Pour que le cache soit utile dès le départ, un script le remplit avec une FAQ de 20 questions.
+
+\capture{06-console-admin}{La vue administrateur : les équipes et les réponses à valider.}
+\capture{07-multilingual}{Une question posée en français, puis en anglais, avec la même réponse du cache.}
+
+\subsection{REST et gRPC}
+
+Les services communiquent en REST, sauf le gateway et le cache-service qui utilisent gRPC pour chercher et enregistrer une réponse. Le contrat est écrit dans le fichier \texttt{cache.proto}, et le code Python des deux côtés est généré à partir de ce fichier. Nous avons gardé REST pour les actions de l'administrateur.
+
+\subsection{La partie événementielle}
+
+Après chaque réponse, le gateway envoie un événement dans une liste Redis (\texttt{LPUSH}). Le usage-service lit cette liste en arrière-plan (\texttt{BRPOP}) et met à jour sa propre table, avec les compteurs de chaque équipe par jour.
+
+Si le usage-service est arrêté, les événements attendent dans Redis et sont comptés à son redémarrage. Il reste une limite : si le service plante juste après avoir lu un événement, cet événement est perdu. Redis Streams permettrait de corriger cela.
+
+\capture{11-events-demo}{Les événements attendent pendant l'arrêt du usage-service, puis sont tous comptés.}
+
+\section{Docker et Kubernetes}
+
+Chaque service a son Dockerfile et son image sur Docker Hub (\texttt{zineb36/tokenwise-...}). Les services que nous avons écrits ne tournent pas en administrateur dans leur conteneur.
+
+Dans Kubernetes, tout est dans le namespace \texttt{tokenwise} :
+\begin{itemize}
+  \item un Deployment et un Service pour chaque microservice, avec des sondes pour savoir s'il est vivant et prêt ;
+  \item un StatefulSet et un volume pour PostgreSQL, pour garder les données après un redémarrage ;
+  \item des Secrets pour les mots de passe, créés au déploiement et jamais mis sur GitHub.
+\end{itemize}
+
+Le script \texttt{deploy.sh} installe tout le projet sur minikube.
+
+\capture{03-pods}{Les pods, les services et les volumes du projet.}
+
+\subsection{Le disjoncteur (circuit breaker)}
+
+L'inference-service tourne en deux copies. Si une copie renvoie 3 erreurs de suite, Istio arrête de lui envoyer des requêtes pendant 30 secondes et l'autre copie prend le relais.
+
+Nous avons testé la même règle avec deux petits pods, dont un qui renvoyait toujours une erreur. Sur 60 requêtes, il y a eu 28 erreurs sans le disjoncteur et 3 avec.
+
+\subsection{Intégration continue}
+
+Quand le code d'un service change sur GitHub, GitHub Actions lance ses tests, construit son image, l'analyse avec Trivy, puis la publie sur Docker Hub. Les images sont construites pour Intel et pour ARM.
+
+\capture{01-ci}{Les workflows GitHub Actions.}
+\capture{02-dockerhub}{Les images publiées sur Docker Hub.}
+
+\section{Sécurité}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Protection & Ce qu'elle fait \\
+\midrule
+HTTPS & Chiffre les échanges entre le navigateur et le cluster. Le certificat est auto-signé, donc le navigateur affiche un avertissement. \\
+mTLS strict (Istio) & Chiffre les échanges entre les services. Un pod sans proxy Istio ne peut pas leur parler. \\
+AuthorizationPolicy & Chaque service n'accepte que les appels dont il a besoin. Par exemple, seul le gateway peut appeler le cache. \\
+NetworkPolicy & Limite l'accès à PostgreSQL et à Redis. \\
+RBAC Kubernetes & Un compte \texttt{developer} peut lire les pods et les logs, mais ne peut rien modifier ni lire les Secrets. \\
+Trivy & Bloque la publication d'une image qui a une faille critique déjà corrigée. \\
+\bottomrule
+\end{tabularx}
+\caption{Les protections mises en place.}
+\end{table}
+
+PostgreSQL n'a pas de proxy Istio. Ses connexions ne sont donc pas chiffrées par le maillage, et c'est la NetworkPolicy qui le protège.
+
+La première analyse de Trivy a trouvé 39 failles importantes dans l'image du frontend, dont 5 critiques. Elles venaient de l'image nginx que nous utilisions, qui n'était plus à jour. Nous avons changé d'image de base et il n'y a plus de faille critique.
+
+Des scripts vérifient ces règles en essayant des appels interdits.
+
+\capture{04-kiali}{Le trafic entre les services dans Kiali, avec les cadenas du mTLS.}
+\capture{08-security-check}{Les appels non autorisés sont refusés par Istio.}
+\capture{09-networkpolicy-check}{Un pod intrus ne peut pas joindre PostgreSQL ni Redis.}
+\capture{10-rbac-check}{Les droits du compte \texttt{developer}.}
+
+\section{Tests et résultats}
+
+Le projet a 44 tests automatiques : 13 pour le gateway, 11 pour le cache-service, 13 pour le usage-service et 7 pour l'inference-service.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lrr}
+\toprule
+Même question & Temps & Crédits \\
+\midrule
+Première fois (modèle) & 4,0 s & 112 \\
+Deuxième fois (cache) & 0,13 s & 0 \\
+\bottomrule
+\end{tabular}
+\caption{Exemple mesuré sur minikube. La réponse du cache est environ 30 fois plus rapide.}
+\end{table}
+
+\textbf{Qualité du cache.} Après avoir chargé la FAQ, nous avons posé 20 questions reformulées, dont 10 en français. Le cache a donné 9 bonnes réponses et aucune mauvaise ; les 11 autres questions n'ont pas été reconnues. Nous avons aussi posé 10 questions sans rapport avec la FAQ, et aucune n'a reçu de réponse du cache. Le seuil de 0,80 est donc prudent : il évite les erreurs, mais il rate des questions proches.
+
+\textbf{gRPC et REST.} Pour la même recherche dans le cache (40 appels de chaque), le temps médian est de 31 ms en gRPC et de 36 ms en REST. L'écart est petit, car le temps est surtout passé à calculer le vecteur et à chercher dans la base.
+
+\section{Difficultés rencontrées}
+
+\begin{itemize}
+  \item \textbf{Modèle trop lent.} llama.cpp lançait 20 threads alors que le pod était limité à 4 processeurs. Une réponse prenait 10 à 12 secondes. Avec 4 threads, elle prend environ 2 secondes.
+  \item \textbf{Une variable écrasée.} Kubernetes crée tout seul une variable \texttt{REDIS\_PORT} pour le service Redis. Elle remplaçait la nôtre et faisait planter le service. Nous avons désactivé ce comportement avec \texttt{enableServiceLinks: false}.
+  \item \textbf{Images incompatibles.} La CI ne construisait que des images Intel, qui ne démarraient pas sur un Mac avec une puce Apple. Elle construit maintenant les deux versions.
+  \item \textbf{Mémoire.} Sur un Mac avec 8 Go de mémoire, le modèle et tous les services ne tiennent pas ensemble dans minikube. Sur cette machine, nous avons testé le projet sans le modèle, avec les réponses de la FAQ.
+\end{itemize}
+
+\section{Limites et améliorations}
+
+\begin{itemize}
+  \item Choisir le seuil du cache avec un plus grand jeu de questions.
+  \item Utiliser Redis Streams pour ne perdre aucun événement.
+  \item Déployer le projet dans un cloud. Pour l'instant, il tourne seulement sur minikube.
+  \item Faire un test de charge avec plusieurs équipes en même temps.
+\end{itemize}
+
+\section{Lancer le projet}
+
+Il faut minikube et Istio. Ensuite :
+
+\begin{verbatim}
+Project/k8s/deploy.sh                          # installe tout
+Project/k8s/create-team.sh support-team 50000  # affiche la clé d'API
+Project/k8s/warm-cache.sh                      # charge la FAQ
+kubectl -n istio-system port-forward \
+  deployment/istio-ingressgateway 31443:8443
+\end{verbatim}
+
+La console est alors sur \url{https://localhost:31443}. La clé de l'administrateur s'affiche avec \texttt{Project/k8s/admin-key.sh}.
+
+La documentation de l'API (Swagger) est sur \url{https://localhost:31443/tokenwise/docs}.
+
+\section{Utilisation d'un assistant IA}
+
+Nous avons utilisé un assistant IA (Claude) pour nous aider à écrire et à tester une partie du code, et pour rédiger la première version de ce rapport.
+
+\appendix
+\section{Google Labs}
+
+\capture{12-labs-therence}{Activité Google Labs de Therence Thai.}
+\capture{13-labs-zineb}{Activité Google Labs de Zineb Meftah.}
+
+\end{document}
