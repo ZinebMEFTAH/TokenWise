@@ -18,6 +18,6 @@ Binôme: Zineb Meftah, Therence Thai. M1 MLSD, Programmation distribuée (Benoî
 | `database/` | PostgreSQL tables (`teams`, `cache_entries`, `usage_logs`), loaded on first start |
 | `k8s/` | Kubernetes manifests + `deploy.sh` / `create-team.sh` ([how to deploy](k8s/README.md)) |
 | `models/` | GGUF model files, downloaded locally, not committed |
-| `docs/` | Project proposal (PDF) |
+| `docs/` | Project proposal and report (`report/rapport.pdf`) |
 
 Progress and plan: [ROADMAP.md](ROADMAP.md) (tick boxes and add a log line when you finish something).
