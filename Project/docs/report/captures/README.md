@@ -20,4 +20,4 @@ and `set -a; . Project/.env; set +a` to load the keys.
 | `10-rbac-check.png` | 12/12 OK + Forbidden errors | `Project/k8s/rbac-check.sh` |
 | `11-events-demo.png` | Events waiting in Redis while the consumer is stopped, then caught up | `Project/k8s/events-demo.sh` |
 | `12-labs-therence.png` | Google Labs profile activity, Therence | |
-| `13-labs-zineb.png` | Google Labs profile activity, Zineb | |
+| `google-labs-zineb.png` | Google Labs profile activity, Zineb | |
