@@ -9,6 +9,18 @@ K8S_DIR="$(cd "$(dirname "$0")" && pwd)"
 DB_DIR="$K8S_DIR/../database"
 NS=tokenwise
 
+# The model + all the services need about 7 GB, see README
+# (minikube with docker: the real limit is on the container, the node shows the whole VM)
+MEM_MB=$(( $(docker inspect -f '{{.HostConfig.Memory}}' minikube 2>/dev/null || echo 0) / 1024 / 1024 ))
+if [ "$MEM_MB" -eq 0 ]; then
+  MEM=$(kubectl get nodes -o jsonpath='{.items[0].status.capacity.memory}')
+  if [[ "$MEM" == *Ki ]]; then MEM_MB=$(( ${MEM%Ki} / 1024 )); fi
+fi
+if [ "$MEM_MB" -gt 0 ] && [ "$MEM_MB" -lt 7000 ]; then
+  echo "Warning: the cluster only has $MEM_MB MB of memory, the model needs about 7000 MB."
+  echo "  Use: minikube start --memory=8192 --cpus=4  (or turn the model off, see k8s/README.md)"
+fi
+
 kubectl apply -f "$K8S_DIR/namespace.yaml"
 kubectl apply -f "$K8S_DIR/serviceaccounts.yaml"
 kubectl apply -f "$K8S_DIR/rbac.yaml"

@@ -228,10 +228,12 @@ Deuxième fois (cache) & 0,13 s & 0 \\
 
 \section{Lancer le projet}
 
-Il faut minikube et Istio. Ensuite :
+Il faut minikube et Istio. Avec le modèle, minikube a besoin d'environ 7 Go de mémoire, sinon le cluster se bloque (\texttt{deploy.sh} affiche un avertissement). Ensuite :
 
 \begin{verbatim}
-Project/k8s/deploy.sh                          # installe tout
+minikube start --memory=8192 --cpus=4
+istioctl install --set profile=demo -y
+Project/k8s/deploy.sh                         # installe tout
 Project/k8s/create-team.sh support-team 50000  # affiche la clé d'API
 Project/k8s/warm-cache.sh                      # charge la FAQ
 kubectl -n istio-system port-forward \

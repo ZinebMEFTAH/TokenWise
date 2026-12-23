@@ -28,6 +28,19 @@ Everything runs in the `tokenwise` namespace. Images come from Docker Hub (`zine
 | `istio/circuit-breaker.yaml` | `DestinationRule` on the inference-service: a pod with 3 errors in a row gets no traffic for 30 s |
 | `istio/gateway.yaml` | Istio entry point: Gateway `microservice-gateway` (HTTP on port 80, HTTPS on port 443) + VirtualService: `/tokenwise/` → gateway (timeout 60 s, retries only on connection failures), `/` → web console. Nothing else is exposed |
 
+## Before you start: memory
+
+The whole stack needs about **7 GB** for minikube: the model alone takes up to 2.5 GB, cache-service up to 1 GB, and Istio + Kubernetes about 2 GB. With less, the cluster freezes. `deploy.sh` warns you if the cluster is too small.
+
+```bash
+minikube start --memory=8192 --cpus=4
+istioctl install --set profile=demo -y
+```
+
+On a computer with only 8 GB in total, use `--memory=3072` and turn the model off after `deploy.sh`:
+`kubectl -n tokenwise scale deployment/llama-server --replicas=0`.
+Everything else works, and the FAQ answers (`warm-cache.sh`) still come from the cache; only new questions fail.
+
 ## Deploy on minikube
 
 ```bash
